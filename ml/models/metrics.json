@@ -1,0 +1,68 @@
+{
+  "best_algorithm": "RandomForest",
+  "best_metrics": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "roc_auc": 1.0,
+    "confusion_matrix": [
+      [
+        278,
+        0
+      ],
+      [
+        0,
+        22
+      ]
+    ]
+  },
+  "feature_names": [
+    "pm2_5",
+    "pm10",
+    "no2",
+    "o3",
+    "temperature",
+    "humidity",
+    "pm_ratio",
+    "traffic_proxy",
+    "hour_sin",
+    "hour_cos"
+  ],
+  "all_results": {
+    "RandomForest": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          278,
+          0
+        ],
+        [
+          0,
+          22
+        ]
+      ]
+    },
+    "GradientBoosting": {
+      "accuracy": 0.9967,
+      "precision": 1.0,
+      "recall": 0.9545,
+      "f1_score": 0.9767,
+      "roc_auc": 1.0,
+      "confusion_matrix": [
+        [
+          278,
+          0
+        ],
+        [
+          1,
+          21
+        ]
+      ]
+    }
+  }
+}
