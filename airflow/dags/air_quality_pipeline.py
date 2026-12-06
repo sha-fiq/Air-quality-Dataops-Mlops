@@ -16,6 +16,8 @@ import sys
 import logging
 from datetime import datetime, timedelta
 
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../plugins")))
+
 # Airflow imports
 try:
     from airflow import DAG
@@ -27,9 +29,12 @@ except ImportError:
     AIRFLOW_AVAILABLE = False
     DAG = object
 
+from mlflow_operator import MLflowModelEvaluationOperator
+
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
 logger = logging.getLogger("AirflowPipeline")
+MODEL_MIN_F1 = 0.85
 
 # Default arguments for Airflow tasks
 default_args = {
@@ -108,27 +113,19 @@ def train_model(**kwargs):
     return results["best_metrics"]
 
 
-# Task 4: Candidate Evaluation & Benchmarking
-def evaluate_model(**kwargs):
-    """Evaluates candidate model against production performance threshold."""
-    ti = kwargs["ti"]
-    candidate_metrics = ti.xcom_pull(key="candidate_metrics", task_ids="train_candidate_model")
-    f1 = candidate_metrics.get("f1_score", 0.0) if candidate_metrics else 0.0
-    logger.info(f"Evaluated candidate model. F1-Score: {f1:.4f}")
-    return f1
-
-
 # Task 5: Decision Branching
 def branch_model_decision(**kwargs):
     """Decides whether candidate outperforms threshold (F1 >= 0.85)."""
     ti = kwargs["ti"]
-    f1 = ti.xcom_pull(task_ids="evaluate_candidate_model") or 0.0
-    threshold = 0.85
-    if f1 >= threshold:
-        logger.info(f"Candidate F1 ({f1:.4f}) >= Threshold ({threshold}). Proceeding to deploy.")
+    evaluation_passed = ti.xcom_pull(task_ids="evaluate_candidate_model")
+    passed = evaluation_passed if isinstance(evaluation_passed, bool) else (
+        (evaluation_passed or 0.0) >= MODEL_MIN_F1
+    )
+    if passed:
+        logger.info("Candidate passed the F1 threshold. Proceeding to deploy.")
         return "deploy_if_better"
     else:
-        logger.warning(f"Candidate F1 ({f1:.4f}) < Threshold ({threshold}). Skipping deployment.")
+        logger.warning("Candidate did not pass the F1 threshold. Skipping deployment.")
         return "pipeline_end"
 
 
@@ -170,9 +167,14 @@ if AIRFLOW_AVAILABLE:
             python_callable=train_model
         )
 
-        evaluate_candidate_model = PythonOperator(
+        evaluate_candidate_model = MLflowModelEvaluationOperator(
             task_id="evaluate_candidate_model",
-            python_callable=evaluate_model
+            experiment_name=os.getenv(
+                "MLFLOW_EXPERIMENT_NAME",
+                "air_quality_anomaly_detection"
+            ),
+            metric_name="f1_score",
+            min_threshold=MODEL_MIN_F1
         )
 
         model_improvement_branch = BranchPythonOperator(

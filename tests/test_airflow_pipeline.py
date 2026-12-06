@@ -40,3 +40,15 @@ def test_branch_model_decision_mock():
 
     res_low = branch_model_decision(ti=LowF1TaskInstance())
     assert res_low == "pipeline_end"
+
+    class PassedEvaluationTaskInstance:
+        def xcom_pull(self, **kwargs):
+            return True
+
+    assert branch_model_decision(ti=PassedEvaluationTaskInstance()) == "deploy_if_better"
+
+    class FailedEvaluationTaskInstance:
+        def xcom_pull(self, **kwargs):
+            return False
+
+    assert branch_model_decision(ti=FailedEvaluationTaskInstance()) == "pipeline_end"

@@ -1,4 +1,37 @@
-﻿services:
+﻿x-airflow-common: &airflow-common
+  image: air-quality-airflow:local
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.airflow
+  environment: &airflow-environment
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airquality}:${POSTGRES_PASSWORD:-airquality_pass}@postgres:5432/airflow
+    AIRFLOW_ADMIN_USERNAME: ${AIRFLOW_ADMIN_USERNAME:-admin}
+    AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+    AIRFLOW_ADMIN_EMAIL: ${AIRFLOW_ADMIN_EMAIL:-admin@example.com}
+    DATABASE_URL: postgresql://${POSTGRES_USER:-airquality}:${POSTGRES_PASSWORD:-airquality_pass}@postgres:5432/${POSTGRES_DB:-airquality_db}
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    MLFLOW_EXPERIMENT_NAME: ${MLFLOW_EXPERIMENT_NAME:-air_quality_anomaly_detection}
+    MLFLOW_MODEL_NAME: ${MLFLOW_MODEL_NAME:-AirQualityAnomalyClassifier}
+    PYTHONPATH: /opt/airflow/project
+  user: "${AIRFLOW_UID:-50000}:0"
+  volumes: &airflow-volumes
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/plugins:/opt/airflow/plugins
+    - ./database:/opt/airflow/project/database
+    - ./ingestion:/opt/airflow/project/ingestion
+    - ./ml:/opt/airflow/project/ml
+    - ./processing:/opt/airflow/project/processing
+    - airflow_logs:/opt/airflow/logs
+  depends_on:
+    postgres:
+      condition: service_healthy
+    airflow-db-init:
+      condition: service_completed_successfully
+
+services:
   postgres:
     image: postgres:16-alpine
     container_name: aq_postgres
@@ -49,7 +82,7 @@
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
 
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v2.14.1
+    image: ghcr.io/mlflow/mlflow:v2.18.0
     container_name: aq_mlflow
     depends_on:
       postgres:
@@ -66,7 +99,71 @@
     volumes:
       - mlflow_artifacts:/mlflow/artifacts
 
+  airflow-db-init:
+    image: postgres:16-alpine
+    container_name: aq_airflow_db_init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-airquality}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-airquality_pass}
+      PGDATABASE: postgres
+    command:
+      - sh
+      - -c
+      - >-
+        until pg_isready -h postgres -U "$$PGUSER"; do sleep 2; done;
+        if [ "$$(psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'airflow'")" != "1" ]; then
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE airflow";
+        fi
+    restart: "no"
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: aq_airflow_init
+    environment:
+      <<: *airflow-environment
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_ADMIN_USERNAME:-admin}
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      _AIRFLOW_WWW_USER_FIRSTNAME: Airflow
+      _AIRFLOW_WWW_USER_LASTNAME: Admin
+      _AIRFLOW_WWW_USER_ROLE: Admin
+      _AIRFLOW_WWW_USER_EMAIL: ${AIRFLOW_ADMIN_EMAIL:-admin@example.com}
+    command: version
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: aq_airflow_webserver
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: aq_airflow_scheduler
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   kafka_data:
   mlflow_artifacts:
+  airflow_logs:

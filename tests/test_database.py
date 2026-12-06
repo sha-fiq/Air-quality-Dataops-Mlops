@@ -5,17 +5,42 @@ Air Quality Monitoring – Real-Time Anomaly Detection Platform
 
 import pytest
 import os
+import psycopg2
 from database.connection import DatabaseManager
 
 
 @pytest.fixture
-def test_db(tmp_path):
-    db_file = tmp_path / "test_air_quality.db"
-    manager = DatabaseManager(db_url=f"sqlite:///{db_file}")
-    manager.engine.db_path = str(db_file)
-    manager.engine.init_schema()
-    manager.engine.seed_sensors()
-    return manager
+def test_db():
+    db_url = os.getenv("DATABASE_URL")
+    if not db_url:
+        pytest.skip("DATABASE_URL is not configured")
+
+    try:
+        manager = DatabaseManager(db_url=db_url)
+    except psycopg2.OperationalError as exc:
+        pytest.skip(f"PostgreSQL test database is unavailable: {exc}")
+
+    with manager.engine.get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM model_predictions WHERE sensor_id = 'CAP_001';"
+                "DELETE FROM anomalies WHERE sensor_id = 'CAP_001';"
+                "DELETE FROM air_quality_measurements WHERE sensor_id = 'CAP_001';"
+                "DELETE FROM data_lineage_catalog WHERE dataset_name = 'test_batch';"
+            )
+        conn.commit()
+
+    yield manager
+
+    with manager.engine.get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM model_predictions WHERE sensor_id = 'CAP_001';"
+                "DELETE FROM anomalies WHERE sensor_id = 'CAP_001';"
+                "DELETE FROM air_quality_measurements WHERE sensor_id = 'CAP_001';"
+                "DELETE FROM data_lineage_catalog WHERE dataset_name = 'test_batch';"
+            )
+        conn.commit()
 
 
 def test_seed_sensors(test_db):
@@ -61,9 +86,9 @@ def test_save_anomaly(test_db):
     assert a_id is not None
     assert a_id > 0
 
-    anomalies = test_db.get_anomalies(limit=5)
+    anomalies = test_db.get_anomalies(limit=50)
     assert len(anomalies) >= 1
-    assert anomalies[0]["anomaly_type"] == "PM2_5_ALERT"
+    assert any(a["anomaly_type"] == "PM2_5_ALERT" for a in anomalies)
 
 
 def test_save_prediction(test_db):
