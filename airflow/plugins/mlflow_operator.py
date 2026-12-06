@@ -41,10 +41,16 @@ class MLflowModelEvaluationOperator(BaseOperator):
 
     def execute(self, context: Dict[str, Any]) -> bool:
         logger.info(f"Evaluating model in experiment '{self.experiment_name}' on metric '{self.metric_name}'")
-        # Pull candidate metrics from XCom
         ti = context["ti"]
-        candidate_metrics = ti.xcom_pull(key="candidate_metrics") or {}
-        score = candidate_metrics.get(self.metric_name, 0.0)
+        candidate_metrics = ti.xcom_pull(
+            key="candidate_metrics",
+            task_ids="train_candidate_model"
+        )
+        if not candidate_metrics or self.metric_name not in candidate_metrics:
+            raise ValueError(
+                f"Training task did not provide the '{self.metric_name}' metric"
+            )
+        score = float(candidate_metrics[self.metric_name])
 
         passed = score >= self.min_threshold
         logger.info(f"Score: {score:.4f} (Threshold: {self.min_threshold}) -> Passed: {passed}")
