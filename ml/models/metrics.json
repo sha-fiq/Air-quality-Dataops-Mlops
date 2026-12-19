@@ -1,19 +1,19 @@
 {
   "best_algorithm": "RandomForest",
   "best_metrics": {
-    "accuracy": 0.975,
-    "precision": 0.75,
+    "accuracy": 1.0,
+    "precision": 1.0,
     "recall": 1.0,
-    "f1_score": 0.8571,
+    "f1_score": 1.0,
     "roc_auc": 1.0,
     "confusion_matrix": [
       [
-        36,
-        1
+        278,
+        0
       ],
       [
         0,
-        3
+        22
       ]
     ]
   },
@@ -31,36 +31,36 @@
   ],
   "all_results": {
     "RandomForest": {
-      "accuracy": 0.975,
-      "precision": 0.75,
+      "accuracy": 1.0,
+      "precision": 1.0,
       "recall": 1.0,
-      "f1_score": 0.8571,
+      "f1_score": 1.0,
       "roc_auc": 1.0,
       "confusion_matrix": [
         [
-          36,
-          1
+          278,
+          0
         ],
         [
           0,
-          3
+          22
         ]
       ]
     },
     "GradientBoosting": {
-      "accuracy": 0.975,
-      "precision": 0.75,
-      "recall": 1.0,
-      "f1_score": 0.8571,
-      "roc_auc": 0.9865,
+      "accuracy": 0.9967,
+      "precision": 1.0,
+      "recall": 0.9545,
+      "f1_score": 0.9767,
+      "roc_auc": 1.0,
       "confusion_matrix": [
         [
-          36,
-          1
+          278,
+          0
         ],
         [
-          0,
-          3
+          1,
+          21
         ]
       ]
     }

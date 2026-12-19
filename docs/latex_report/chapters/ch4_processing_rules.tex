@@ -1,0 +1,35 @@
+\chapter{Traitement Streaming, Nettoyage et Règles d'Anomalies}
+
+\section{Pipeline Spark Structured Streaming}
+Le module \texttt{processing/spark\_streaming.py} assure le traitement en continu des messages issus du topic \texttt{raw\_data}. Il supporte deux modes d'exécution :
+\begin{itemize}
+    \item \textbf{Mode Spark Structured Streaming :} lecture directe depuis Kafka avec gestion du \textit{watermarking} pour tolérer les arrivées tardives et fenêtrage glissant pour le calcul de statistiques agrégées.
+    \item \textbf{Mode micro-batch Python :} repli léger permettant l'exécution et les tests unitaires sans cluster Spark complet.
+\end{itemize}
+
+\section{Validation de Schéma, Écrêtage et Déduplication}
+Avant toute analyse, chaque enregistrement passe par le module \texttt{processing/data\_cleaning.py} :
+\begin{enumerate}
+    \item \textbf{Validation structurelle :} vérification de la présence des clés obligatoires (\texttt{sensor\_id}, \texttt{timestamp}, \texttt{measurements}) et des six polluants/variables attendus.
+    \item \textbf{Écrêtage (\textit{Range Clipping}) :} bornage des valeurs physiquement impossibles (par exemple, concentrations négatives ou humidité supérieure à 100\,\%) afin d'éviter la corruption des modèles ML.
+    \item \textbf{Déduplication :} suppression des doublons sur la clé composite $(\texttt{sensor\_id}, \texttt{timestamp})$ lors des relectures Kafka.
+\end{enumerate}
+
+\section{Moteur de Règles Métier (OMS 2021 \& Directive UE)}
+Le module \texttt{processing/anomaly\_rules.py} implémente un moteur déterministe basé sur les lignes directrices de l'OMS (2021) et la Directive Européenne 2008/50/EC.
+
+\begin{table}[H]
+\centering
+\caption{Seuils réglementaires implémentés dans le moteur de règles}
+\label{tab:who_thresholds}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Polluant} & \textbf{Seuil Alerte} & \textbf{Seuil Critique} & \textbf{Référence} \\ \midrule
+$\text{PM}_{2.5}$ & $> 25\,\mu\text{g/m}^3$ & $> 75\,\mu\text{g/m}^3$ & OMS 2021 / UE \\
+$\text{PM}_{10}$ & $> 50\,\mu\text{g/m}^3$ & $> 150\,\mu\text{g/m}^3$ & OMS 2021 / UE \\
+$\text{NO}_2$ & $> 40\,\mu\text{g/m}^3$ & $> 200\,\mu\text{g/m}^3$ & Directive 2008/50/EC \\
+$\text{O}_3$ & $> 100\,\mu\text{g/m}^3$ & $> 180\,\mu\text{g/m}^3$ & OMS 2021 / UE \\ \bottomrule
+\end{tabular}
+\end{table}
+
+En complément des seuils statiques, le moteur détecte les \textbf{pics soudains (\textit{delta-spikes})} en comparant chaque mesure à la valeur précédente du même capteur : une variation brutale dépassant le seuil configuré déclenche une alerte immédiate, même si le seuil absolu n'est pas encore atteint.

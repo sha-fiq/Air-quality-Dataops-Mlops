@@ -1,0 +1,34 @@
+\chapter{Serving API FastAPI et Tableau de Bord Streamlit}
+
+\section{Microservice REST FastAPI}
+L'API \texttt{api/main.py} expose le modèle ML et les données PostgreSQL via des endpoints asynchrones validés par Pydantic :
+\begin{itemize}
+    \item \texttt{GET /health} : vérification de l'état du service et du chargement du modèle.
+    \item \texttt{POST /predict} : prédiction d'anomalie en temps réel à partir d'un relevé JSON.
+    \item \texttt{GET /anomalies} : récupération des dernières anomalies détectées.
+    \item \texttt{GET /measurements} : consultation des mesures historiques filtrées par capteur.
+    \item \texttt{GET /catalog} et \texttt{GET /metrics} : exposition du lignage et des métriques système.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig4_fastapi_swagger.png}
+    \caption{Documentation interactive OpenAPI (Swagger) de l'API FastAPI}
+    \label{fig:fastapi_swagger}
+\end{figure}
+
+\section{Tableau de Bord Interactif Streamlit}
+L'application \texttt{dashboard/app.py} fournit une interface de supervision complète destinée aux opérateurs et à la démonstration en direct :
+\begin{itemize}
+    \item \textbf{Jauges temps réel :} affichage instantané des niveaux de $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{NO}_2$ et $\text{O}_3$.
+    \item \textbf{Séries temporelles :} graphiques interactifs avec lignes de seuils réglementaires OMS/UE.
+    \item \textbf{Carte géographique :} localisation des cinq stations de mesure et statut de santé.
+    \item \textbf{Laboratoire d'injection d'anomalies :} formulaire permettant de simuler un pic de pollution et d'observer la réaction immédiate de l'API et du tableau de bord.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig3_streamlit_dashboard.png}
+    \caption{Tableau de bord de supervision temps réel sous Streamlit}
+    \label{fig:streamlit_dashboard}
+\end{figure}

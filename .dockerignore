@@ -1,0 +1,8 @@
+.git
+.python_runtime
+mlruns
+docs
+__pycache__
+*.pyc
+.pytest_cache
+.matplotlib

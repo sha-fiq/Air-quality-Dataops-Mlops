@@ -1,0 +1,35 @@
+\chapter{Stockage Relationnel PostgreSQL et Lignage des Données}
+
+\section{Modèle Conceptuel et Schéma Relationnel}
+La persistance des données est assurée par PostgreSQL 16 (\texttt{database/schema.sql}). Le gestionnaire \texttt{database/connection.py} offre une abstraction transparente avec repli automatique vers SQLite pour les environnements de développement ou de test sans conteneur PostgreSQL actif.
+
+Le schéma repose sur quatre tables principales :
+\begin{itemize}
+    \item \texttt{sensors} : référentiel des stations (\texttt{sensor\_id}, coordonnées GPS, statut).
+    \item \texttt{measurements} : historique des mesures nettoyées et validées.
+    \item \texttt{anomalies} : journal des anomalies détectées (type d'alerte, sévérité, valeur mesurée).
+    \item \texttt{predictions} : historique des inférences produites par le modèle ML.
+\end{itemize}
+
+\section{Traçabilité et Lignage des Données (\textit{Data Lineage})}
+Afin de répondre aux exigences DataOps d'auditabilité, la base intègre un suivi de lignage enregistrant pour chaque lot traité :
+\begin{itemize}
+    \item La source du flux (\texttt{kafka\_raw\_data}, \texttt{batch\_backfill}).
+    \item Le nombre d'enregistrements reçus, rejetés et validés (taux de complétude).
+    \item L'horodatage d'ingestion et la version du pipeline de nettoyage appliqué.
+\end{itemize}
+
+\begin{lstlisting}[language=SQL, caption=Extrait du schéma PostgreSQL pour les mesures et anomalies]
+CREATE TABLE IF NOT EXISTS measurements (
+    id SERIAL PRIMARY KEY,
+    sensor_id VARCHAR(32) NOT NULL,
+    timestamp TIMESTAMP NOT NULL,
+    pm2_5 DOUBLE PRECISION,
+    pm10 DOUBLE PRECISION,
+    no2 DOUBLE PRECISION,
+    o3 DOUBLE PRECISION,
+    temperature DOUBLE PRECISION,
+    humidity DOUBLE PRECISION,
+    UNIQUE (sensor_id, timestamp)
+);
+\end{lstlisting}

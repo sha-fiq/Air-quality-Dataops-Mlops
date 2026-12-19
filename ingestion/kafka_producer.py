@@ -18,6 +18,7 @@ from dotenv import load_dotenv
 # Ensure parent directory is in Python path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from ingestion.sensor_generator import AirQualitySensorGenerator
+from ingestion.openaq_client import OpenAQClient
 
 load_dotenv()
 
@@ -91,7 +92,13 @@ class AirQualityKafkaProducer:
 
     def run_stream(self, interval_seconds: float = 2.0, limit: Optional[int] = None):
         """Continuously generates and streams readings to Kafka."""
-        generator = AirQualitySensorGenerator()
+        data_source = os.getenv("DATA_SOURCE", "simulator").lower()
+        if data_source == "openaq":
+            generator = OpenAQClient()
+            logger.info(f"Using OpenAQ v3 API source (location {generator.location_id})")
+        else:
+            generator = AirQualitySensorGenerator()
+            logger.info("Using local IoT simulator source")
         logger.info(f"Starting telemetry stream. Publishing every {interval_seconds}s (limit: {limit})")
         count = 0
         try:

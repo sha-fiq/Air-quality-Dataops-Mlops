@@ -1,0 +1,49 @@
+\chapter{Ingestion IoT et Streaming Apache Kafka}
+
+\section{Simulation des Capteurs Environnementaux}
+Le module \texttt{ingestion/sensor\_generator.py} simule un réseau de cinq stations de mesure urbaines (\texttt{CAP\_001} à \texttt{CAP\_005}) réparties géographiquement. Chaque station produit des relevés périodiques incluant six variables physico-chimiques : $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{NO}_2$, $\text{O}_3$, température et humidité relative.
+
+\subsection{Modélisation Circadienne et Trafic}
+Pour garantir le réalisme des séries temporelles, le générateur intègre :
+\begin{itemize}
+    \item \textbf{Cycles circadiens :} modulation sinusoïdale de la température, de l'humidité et de l'ozone ($\text{O}_3$, qui atteint son pic l'après-midi sous l'effet du rayonnement solaire).
+    \item \textbf{Pics de trafic automobile :} augmentation des concentrations de $\text{NO}_2$ et de particules fines durant les heures de pointe (7h--9h et 17h--19h).
+    \item \textbf{Injection contrôlée d'anomalies :} génération paramétrable d'épisodes de smog, de pics brutaux de $\text{PM}_{2.5}$ ou de pannes de capteurs afin de tester la résilience du pipeline.
+\end{itemize}
+
+\subsection{Format des Messages JSON}
+Chaque message publié respecte un contrat de données JSON strict :
+\begin{lstlisting}[language=Python, caption=Structure d'un événement de télémétrie IoT]
+{
+  "sensor_id": "CAP_001",
+  "timestamp": "2026-12-15T08:30:00Z",
+  "location": {"lat": 48.8566, "lon": 2.3522},
+  "measurements": {
+    "pm2_5": 18.4,
+    "pm10": 32.1,
+    "no2": 29.5,
+    "o3": 54.0,
+    "temperature": 14.2,
+    "humidity": 68.0
+  },
+  "status": "active"
+}
+\end{lstlisting}
+
+\section{Architecture Kafka Multi-Topics}
+Apache Kafka (Confluent Platform 7.5.0) assure le transport asynchrone des événements entre les producteurs et les consommateurs. Trois topics dédiés structurent le flux :
+\begin{itemize}
+    \item \texttt{raw\_data} : reçoit l'ensemble des mesures brutes émises par \texttt{kafka\_producer.py}.
+    \item \texttt{processed\_data} : reçoit les mesures nettoyées, validées et enrichies.
+    \item \texttt{anomalies} : isole les événements ayant déclenché au moins une alerte réglementaire ou un pic soudain.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig7_kafka_streaming.png}
+    \caption{Inspection des topics et messages dans Kafka UI}
+    \label{fig:kafka_streaming}
+\end{figure}
+
+\section{Résilience du Producteur et du Consommateur}
+Le producteur (\texttt{ingestion/kafka\_producer.py}) implémente un mécanisme de reconnexion avec \textit{backoff} exponentiel et mise en tampon locale en cas d'indisponibilité temporaire du broker. Le consommateur (\texttt{ingestion/kafka\_consumer.py}) gère la désérialisation JSON sécurisée et le commit explicite des offsets après traitement.

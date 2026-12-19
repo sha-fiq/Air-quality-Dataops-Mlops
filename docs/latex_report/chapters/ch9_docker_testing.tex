@@ -1,0 +1,25 @@
+\chapter{Conteneurisation Docker et Suite de Tests Automatisés}
+
+\section{Orchestration Multi-Conteneurs Docker Compose}
+Le fichier \texttt{docker-compose.yml} orchestre l'ensemble de l'infrastructure dans un réseau isolé avec vérifications de santé (\textit{healthchecks}) et variables d'environnement centralisées (\texttt{.env}). Les images applicatives dédiées se trouvent dans \texttt{docker/} :
+\begin{itemize}
+    \item \texttt{Dockerfile.api} : conteneur FastAPI optimisé sur \texttt{python:3.11-slim}.
+    \item \texttt{Dockerfile.dashboard} : conteneur Streamlit exposé sur le port 8501.
+    \item \texttt{Dockerfile.ingestion} : conteneur du générateur de télémétrie IoT.
+\end{itemize}
+
+\section{Stratégie de Tests et Qualité Logicielle}
+La fiabilité du système est garantie par une suite de \textbf{43 tests automatisés} sous \texttt{pytest} (\texttt{tests/}), couvrant les tests unitaires, d'intégration et bout-en-bout :
+\begin{itemize}
+    \item \texttt{test\_sensor\_generator.py}, \texttt{test\_data\_cleaning.py}, \texttt{test\_anomaly\_rules.py} : validation des règles métier et de la qualité des données.
+    \item \texttt{test\_database.py}, \texttt{test\_spark\_streaming.py}, \texttt{test\_kafka\_integration.py} : intégration des flux et persistance.
+    \item \texttt{test\_airflow\_pipeline.py}, \texttt{test\_ml\_pipeline.py}, \texttt{test\_api.py} : orchestration, entraînement et endpoints REST.
+    \item \texttt{test\_end\_to\_end.py} : validation complète du pipeline de bout en bout.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig2_pytest_execution.png}
+    \caption{Résultat de l'exécution des 43 tests automatisés avec pytest}
+    \label{fig:pytest_execution}
+\end{figure}

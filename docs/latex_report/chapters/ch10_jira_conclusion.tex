@@ -1,0 +1,22 @@
+\chapter{Gestion de Projet Agile (Jira), Bilan et Perspectives}
+
+\section{Méthodologie Scrum et Suivi Jira}
+Le projet a été conduit selon la méthodologie Agile Scrum sur 5 sprints, avec une équipe de 3 membres. L'ensemble du backlog (Epics \texttt{KAN-EPIC-01} à \texttt{KAN-EPIC-07}, User Stories et Story Points) est versionné dans \texttt{jira/jira\_backlog.json} et \texttt{jira/jira\_backlog.csv}, et provisionné automatiquement via l'API REST Jira grâce au script \texttt{jira/jira\_setup\_script.py}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig8_jira_scrum_kanban.png}
+    \caption{Tableau Kanban / Scrum du projet sous Jira}
+    \label{fig:jira_scrum}
+\end{figure}
+
+\section{Bilan Technique et Perspectives}
+La plateforme répond à l'intégralité des objectifs fixés :
+\begin{itemize}
+    \item Pipeline temps réel fonctionnel de l'ingestion Kafka jusqu'au dashboard Streamlit.
+    \item Double détection (règles réglementaires OMS/UE + modèles ML supervisés).
+    \item 43 tests automatisés passants et documentation complète (rapport LaTeX, slides de soutenance, scénario de démo).
+\end{itemize}
+
+\subsection{Perspectives d'Évolution}
+Pour aller plus loin en environnement de production à grande échelle, plusieurs pistes sont envisagées : déploiement sur cluster Kubernetes (Helm charts), intégration de modèles de séries temporelles profonds (LSTM / Transformers) pour la prévision à horizon 24h, et mise en place d'un monitoring Prometheus/Grafana dédié à la dérive des données (\textit{data drift}).

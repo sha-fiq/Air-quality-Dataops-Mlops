@@ -1,0 +1,23 @@
+\chapter{Orchestration des Pipelines avec Apache Airflow}
+
+\section{DAG de Production Quotidien}
+L'orchestration du cycle MLOps est confiée à Apache Airflow 2.9+ via le DAG \texttt{airflow/dags/air\_quality\_pipeline.py}. Ce DAG automatise quotidiennement l'ensemble de la chaîne allant de la vérification des données jusqu'au déploiement du modèle.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig6_airflow_dag.png}
+    \caption{Graphe d'exécution du DAG de production sous Apache Airflow}
+    \label{fig:airflow_dag}
+\end{figure}
+
+\section{Capteurs, Branchement Conditionnel et Alertes}
+Le DAG illustré sur la figure~\ref{fig:airflow_dag} s'articule autour des tâches suivantes :
+\begin{enumerate}
+    \item \textbf{Airflow Sensor (\texttt{check\_data\_freshness}) :} vérifie la présence de nouvelles mesures dans PostgreSQL avant de déclencher l'entraînement.
+    \item \textbf{Validation Qualité (\texttt{validate\_data\_quality}) :} contrôle le taux de complétude et l'absence de valeurs nulles critiques.
+    \item \textbf{Entraînement (\texttt{train\_models}) :} exécute la comparaison Random Forest vs. Gradient Boosting et journalise les résultats dans MLflow.
+    \item \textbf{Branchement Conditionnel (\texttt{BranchPythonOperator}) :} évalue si le meilleur modèle atteint un score $F_1 \ge 0{,}85$. Si oui, la tâche \texttt{promote\_model} promeut le modèle en \textit{Production} dans le registre MLflow ; sinon, la tâche \texttt{archive\_model} archive l'exécution sans impacter la production.
+\end{enumerate}
+
+\section{Rattrapage Historique (\textit{Backfill DAG})}
+Un second DAG (\texttt{airflow/dags/air\_quality\_backfill.py}) permet de rejouer le traitement et le ré-entraînement sur des plages temporelles passées, garantissant la reproductibilité des expériences.

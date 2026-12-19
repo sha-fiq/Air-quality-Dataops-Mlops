@@ -1,0 +1,25 @@
+\chapter{Cycle de Vie MLOps : Prétraitement, Entraînement et MLflow}
+
+\section{Ingénierie des Caractéristiques et Découpage Chronologique}
+Le module \texttt{ml/preprocessing.py} prépare les jeux de données pour la classification binaire d'anomalies. Pour éviter toute fuite de données (\textit{data leakage}) sur des séries temporelles, le découpage entraînement/test est strictement chronologique (les données futures ne sont jamais utilisées pour prédire le passé).
+
+Les caractéristiques extraites incluent les concentrations instantanées ($\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{NO}_2$, $\text{O}_3$), les variables météorologiques (température, humidité), ainsi que des variables temporelles cycliques (heure du jour, jour de la semaine).
+
+\section{Comparaison de Modèles et Suivi MLflow}
+Le script \texttt{ml/train.py} entraîne et compare systématiquement deux familles d'algorithmes d'ensemble :
+\begin{itemize}
+    \item \textbf{Random Forest Classifier :} robuste au bruit des capteurs grâce au \textit{bagging}.
+    \item \textbf{Gradient Boosting Classifier :} performant sur les frontières de décision complexes entre pollution normale et pics d'anomalies.
+\end{itemize}
+
+Chaque exécution journalise automatiquement dans MLflow : les hyperparamètres, les métriques ($F_1$-score, précision, rappel, ROC-AUC), les matrices de confusion et l'artefact sérialisé (\texttt{ml/models/best\_model.joblib}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig5_mlflow_tracking.png}
+    \caption{Interface MLflow Tracking et comparaison des runs d'entraînement}
+    \label{fig:mlflow_tracking}
+\end{figure}
+
+\section{Évaluation et Inférence Basse Latence}
+Le module \texttt{ml/evaluate.py} réalise le benchmarking de latence, tandis que \texttt{ml/predict.py} charge le modèle promu en mémoire pour délivrer des prédictions unitaires en moins de 50~ms.

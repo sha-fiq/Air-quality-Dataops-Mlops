@@ -1,0 +1,50 @@
+\chapter{Introduction Générale et Contexte du Projet}
+
+\section{Contexte Académique et Industriel}
+La surveillance de la qualité de l'air est devenue un enjeu majeur de santé publique et de gouvernance environnementale. Selon l'Organisation Mondiale de la Santé (OMS), l'exposition prolongée aux particules fines ($\text{PM}_{2.5}$, $\text{PM}_{10}$) et aux polluants gazeux ($\text{NO}_2$, $\text{O}_3$) est responsable de millions de décès prématurés chaque année. Dans le cadre du Master \textit{Intelligence Artificielle Embarquée} (MIAE, promotion 2026--2027), ce projet intégrateur DataOps \& MLOps vise à concevoir, implémenter et déployer une plateforme complète de détection d'anomalies en temps réel sur des flux de capteurs IoT environnementaux.
+
+Contrairement aux approches traditionnelles reposant sur des relevés manuels ou des traitements par lots différés (\textit{batch}), les systèmes modernes exigent une architecture réactive capable d'ingérer des mesures à haute fréquence, d'appliquer des règles métier réglementaires (directives OMS 2021 et Directive Européenne 2008/50/EC), d'entraîner et de promouvoir automatiquement des modèles d'apprentissage automatique, et d'exposer les prédictions via une API à faible latence ainsi qu'un tableau de bord interactif.
+
+\section{Problématique et Objectifs}
+Le projet répond à quatre défis techniques fondamentaux :
+\begin{enumerate}
+    \item \textbf{Ingestion et découplage à haut débit :} comment simuler et transporter de manière fiable des flux continus de télémétrie IoT provenant de multiples stations géolocalisées sans perte de données ?
+    \item \textbf{Qualité des données et détection déterministe :} comment nettoyer, dédupliquer et valider les mesures en temps réel tout en détectant immédiatement les dépassements de seuils réglementaires et les pics soudains (\textit{delta-spikes}) ?
+    \item \textbf{Automatisation MLOps et traçabilité :} comment orchestrer le ré-entraînement périodique des modèles, comparer objectivement leurs performances, tracer les expériences et ne promouvoir en production que les modèles dépassant un seuil de qualité strict ($F_1 \ge 0{,}85$) ?
+    \item \textbf{Exposition et observabilité :} comment servir des prédictions en moins de 50~ms via une interface REST standardisée et offrir une supervision visuelle en temps réel ?
+\end{enumerate}
+
+\section{Périmètre Fonctionnel et Livrables}
+Le tableau~\ref{tab:deliverables} synthétise les huit livrables principaux développés au cours des cinq sprints du projet.
+
+\begin{table}[H]
+\centering
+\caption{Synthèse des livrables fonctionnels de la plateforme}
+\label{tab:deliverables}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Livrable} & \textbf{Composant Principal} & \textbf{Rôle dans le Pipeline} \\ \midrule
+Ingestion IoT & \texttt{ingestion/sensor\_generator.py} & Simulation réaliste (5 stations, cycles circadiens) \\
+Streaming Kafka & \texttt{ingestion/kafka\_producer.py} & Transport multi-topics (\texttt{raw\_data}, \texttt{anomalies}) \\
+ETL Streaming & \texttt{processing/spark\_streaming.py} & Nettoyage, déduplication et fenêtrage \\
+Règles Métier & \texttt{processing/anomaly\_rules.py} & Seuils OMS 2021 / UE et détection de pics \\
+Stockage & \texttt{database/schema.sql} & Persistance PostgreSQL 16 + lignage des données \\
+Orchestration & \texttt{airflow/dags/air\_quality\_pipeline.py} & DAG quotidien, capteurs et branchement conditionnel \\
+MLOps & \texttt{ml/train.py}, \texttt{ml/predict.py} & Suivi MLflow, comparaison RF/GB, inférence \\
+Serving \& UI & \texttt{api/main.py}, \texttt{dashboard/app.py} & API FastAPI et tableau de bord Streamlit \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\section{Organisation du Rapport}
+Ce rapport technique est structuré en dix chapitres couvrant l'ensemble du cycle de vie DataOps et MLOps :
+\begin{itemize}
+    \item Le \textbf{Chapitre 2} présente l'architecture technique globale et les choix technologiques.
+    \item Le \textbf{Chapitre 3} détaille la couche d'ingestion IoT et le bus de messages Apache Kafka.
+    \item Le \textbf{Chapitre 4} décrit le traitement en streaming, le nettoyage des données et le moteur de règles d'anomalies.
+    \item Le \textbf{Chapitre 5} expose le modèle de données relationnel sous PostgreSQL et la gestion du lignage.
+    \item Le \textbf{Chapitre 6} analyse l'orchestration des pipelines sous Apache Airflow.
+    \item Le \textbf{Chapitre 7} approfondit le cycle de vie MLOps avec Scikit-learn et MLflow.
+    \item Le \textbf{Chapitre 8} documente l'API d'inférence FastAPI et le tableau de bord Streamlit.
+    \item Le \textbf{Chapitre 9} couvre la conteneurisation Docker Compose et la suite de tests automatisés.
+    \item Le \textbf{Chapitre 10} présente la gestion de projet Agile/Scrum sous Jira, les résultats et les perspectives.
+\end{itemize}

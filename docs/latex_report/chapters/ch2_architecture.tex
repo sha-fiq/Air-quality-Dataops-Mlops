@@ -1,0 +1,56 @@
+\chapter{Architecture Technique et Choix Technologiques}
+
+\section{Vue d'Ensemble de l'Architecture}
+La plateforme adopte une architecture modulaire orientée événements (\textit{Event-Driven Architecture}) combinant les paradigmes DataOps (ingestion, validation, lignage) et MLOps (entraînement, registre de modèles, inférence). Les données circulent de manière asynchrone depuis les capteurs simulés jusqu'aux interfaces de visualisation et d'inférence.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig1_architecture.png}
+    \caption{Architecture globale de la plateforme de surveillance de la qualité de l'air}
+    \label{fig:architecture}
+\end{figure}
+
+Comme illustré sur la figure~\ref{fig:architecture}, le système est découpé en quatre couches logiques indépendantes :
+\begin{enumerate}
+    \item \textbf{Couche d'Ingestion :} génération des mesures JSON pour cinq stations (\texttt{CAP\_001} à \texttt{CAP\_005}) et publication dans le topic Kafka \texttt{raw\_data}.
+    \item \textbf{Couche de Traitement (Streaming ETL) :} consommation des messages bruts, validation de schéma, écrêtage des valeurs aberrantes, déduplication, évaluation des règles OMS/UE, routage vers \texttt{processed\_data} et \texttt{anomalies}, et persistance dans PostgreSQL 16 (avec repli automatique vers SQLite en environnement local).
+    \item \textbf{Couche d'Orchestration et MLOps :} exécution quotidienne via Apache Airflow, vérification de la fraîcheur des données, entraînement comparatif (Random Forest vs. Gradient Boosting), journalisation dans MLflow et promotion conditionnelle dans le \textit{Model Registry}.
+    \item \textbf{Couche de Serving et Visualisation :} exposition des prédictions et métriques via FastAPI et supervision temps réel via Streamlit.
+\end{enumerate}
+
+\section{Justification de la Pile Technologique}
+Chaque brique technologique a été sélectionnée pour sa maturité industrielle, son intégration native dans un environnement conteneurisé et sa pertinence vis-à-vis des contraintes temps réel.
+
+\begin{table}[H]
+\centering
+\caption{Pile technologique et justification architecturale}
+\label{tab:tech_stack}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Couche} & \textbf{Technologie} & \textbf{Version} & \textbf{Justification} \\ \midrule
+Ingestion & Apache Kafka & 7.5.0 & Découplage, tolérance aux pannes, relecture durable \\
+Traitement & Spark / Python & 3.5 / 3.11+ & Streaming structuré, fenêtrage glissant, \textit{watermarking} \\
+Base de données & PostgreSQL & 16-alpine & Garanties ACID, schéma relationnel, lignage \\
+Orchestration & Apache Airflow & 2.9+ & DAGs, capteurs, branchement conditionnel, \textit{backfill} \\
+Suivi ML & MLflow & 2.14+ & Tracking des métriques, artefacts et \textit{Model Registry} \\
+API REST & FastAPI & 0.115+ & Performance asynchrone, validation Pydantic, OpenAPI \\
+Dashboard & Streamlit & 1.36+ & Prototypage rapide, graphiques interactifs temps réel \\
+Tests & pytest & 8.0+ & Tests unitaires, d'intégration et bout-en-bout \\
+Déploiement & Docker Compose & 29.9 / 5.6 & Isolation réseau, reproductibilité multi-services \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\section{Organisation du Dépôt}
+L'arborescence du projet suit une séparation stricte des responsabilités par domaine fonctionnel :
+\begin{itemize}
+    \item \texttt{ingestion/} : simulateur de capteurs, producteur et consommateur Kafka.
+    \item \texttt{processing/} : pipeline Spark Streaming, nettoyage et règles d'anomalies.
+    \item \texttt{database/} : script DDL PostgreSQL (\texttt{schema.sql}) et gestionnaire de connexion (\texttt{connection.py}).
+    \item \texttt{airflow/} : DAGs de production et de rattrapage historique (\textit{backfill}), plus opérateur MLflow personnalisé.
+    \item \texttt{ml/} : prétraitement chronologique sans fuite de données, entraînement, évaluation et inférence.
+    \item \texttt{api/} : microservice FastAPI et schémas Pydantic.
+    \item \texttt{dashboard/} : application Streamlit multipages.
+    \item \texttt{docker/} et \texttt{docker-compose.yml} : définitions de conteneurs et orchestration locale.
+    \item \texttt{tests/} : 43 tests automatisés couvrant chaque module.
+    \item \texttt{jira/} : backlog Scrum, export CSV/JSON et script de provisionnement REST.
+\end{itemize}
