@@ -27,6 +27,7 @@ def test_db():
                 "DELETE FROM anomalies WHERE sensor_id = 'CAP_001';"
                 "DELETE FROM air_quality_measurements WHERE sensor_id = 'CAP_001';"
                 "DELETE FROM data_lineage_catalog WHERE dataset_name = 'test_batch';"
+                "DELETE FROM sensors WHERE sensor_id = 'OPENAQ_TEST_DB';"
             )
         conn.commit()
 
@@ -39,6 +40,7 @@ def test_db():
                 "DELETE FROM anomalies WHERE sensor_id = 'CAP_001';"
                 "DELETE FROM air_quality_measurements WHERE sensor_id = 'CAP_001';"
                 "DELETE FROM data_lineage_catalog WHERE dataset_name = 'test_batch';"
+                "DELETE FROM sensors WHERE sensor_id = 'OPENAQ_TEST_DB';"
             )
         conn.commit()
 
@@ -67,9 +69,55 @@ def test_save_measurement(test_db):
     assert m_id is not None
     assert m_id > 0
 
+    updated_payload = {
+        **payload,
+        "measurements": {
+            **payload["measurements"],
+            "pm2_5": None,
+            "pm10": 30.0,
+        },
+    }
+    updated_id = test_db.save_measurement(updated_payload)
+    assert updated_id == m_id
+
     recent = test_db.get_recent_measurements(sensor_id="CAP_001", limit=1)
     assert len(recent) == 1
     assert recent[0]["pm2_5"] == 14.2
+    assert recent[0]["pm10"] == 30.0
+
+
+def test_save_partial_openaq_measurement(test_db):
+    payload = {
+        "sensor_id": "OPENAQ_TEST_DB",
+        "timestamp": "2026-12-25T17:00:00Z",
+        "location": {"lat": 34.0, "lon": -6.0},
+        "measurements": {
+            "pm2_5": 12.5,
+            "pm10": None,
+            "no2": 24.0,
+            "o3": None,
+            "temperature": None,
+            "humidity": None,
+        },
+        "status": "active",
+        "source": "openaq",
+        "source_location_name": "OpenAQ test station",
+    }
+
+    measurement_id = test_db.save_measurement(
+        payload,
+        completeness_score=2 / 6,
+    )
+
+    assert measurement_id is not None
+    with test_db.engine.get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT pm2_5, pm10, no2, source FROM air_quality_measurements WHERE id = %s;",
+                (measurement_id,),
+            )
+            assert cur.fetchone() == (12.5, None, 24.0, "openaq")
+        conn.commit()
 
 
 def test_save_anomaly(test_db):
@@ -89,6 +137,24 @@ def test_save_anomaly(test_db):
     anomalies = test_db.get_anomalies(limit=50)
     assert len(anomalies) >= 1
     assert any(a["anomaly_type"] == "PM2_5_ALERT" for a in anomalies)
+
+
+def test_save_anomaly_is_idempotent(test_db):
+    anomaly = {
+        "sensor_id": "CAP_001",
+        "timestamp": "2026-11-15T12:01:00Z",
+        "anomaly_type": "PM2_5_ALERT",
+        "severity": "HIGH",
+        "rule_triggered": "PM2.5 >= 50.0",
+        "value_observed": 55.4,
+        "threshold": 50.0,
+    }
+
+    first_id = test_db.save_anomaly(anomaly)
+    second_id = test_db.save_anomaly(anomaly)
+
+    assert first_id is not None
+    assert second_id == first_id
 
 
 def test_save_prediction(test_db):

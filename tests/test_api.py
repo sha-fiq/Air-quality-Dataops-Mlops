@@ -6,6 +6,7 @@ Air Quality Monitoring – Real-Time Anomaly Detection Platform
 import pytest
 from fastapi.testclient import TestClient
 from api.main import app
+from api import main as api_main
 
 client = TestClient(app)
 
@@ -43,6 +44,7 @@ def test_predict_endpoint_valid():
     assert "anomaly_probability" in data
     assert "latency_ms" in data
     assert isinstance(data["is_anomaly"], bool)
+    assert data["model_training_source"] == "synthetic_generated_telemetry"
 
 
 def test_predict_endpoint_validation_error():
@@ -88,3 +90,21 @@ def test_get_metrics_endpoint():
     data = response.json()
     assert "predictions_total" in data
     assert "uptime_seconds" in data
+
+
+def test_source_status_reports_stale_observations(monkeypatch):
+    monkeypatch.setattr(
+        api_main.db,
+        "get_recent_measurements",
+        lambda sensor_id, limit: [{
+            "sensor_id": sensor_id,
+            "timestamp": "2020-01-01T00:00:00+00:00",
+            "source": "openaq",
+        }],
+    )
+
+    response = client.get("/source-status")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "stale"
+    assert response.json()["source"] == "openaq"

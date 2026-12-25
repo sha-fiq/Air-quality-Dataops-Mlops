@@ -17,7 +17,6 @@ from dotenv import load_dotenv
 
 # Ensure parent directory is in Python path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from ingestion.sensor_generator import AirQualitySensorGenerator
 
 load_dotenv()
 
@@ -89,16 +88,53 @@ class AirQualityKafkaProducer:
             logger.info(f"[OFFLINE BUFFER] Telemetry from {sensor_id}: {json.dumps(payload)}")
             return True
 
-    def run_stream(self, interval_seconds: float = 2.0, limit: Optional[int] = None):
-        """Continuously generates and streams readings to Kafka."""
-        generator = AirQualitySensorGenerator()
-        logger.info(f"Starting telemetry stream. Publishing every {interval_seconds}s (limit: {limit})")
+    def run_stream(
+        self,
+        interval_seconds: float = 60.0,
+        limit: Optional[int] = None,
+        source: Optional[str] = None,
+    ):
+        """Publish OpenAQ readings or simulated telemetry according to DATA_SOURCE."""
+        selected_source = (source or os.getenv("DATA_SOURCE", "openaq")).lower()
+        if selected_source not in {"openaq", "simulator"}:
+            raise ValueError(
+                f"Unsupported DATA_SOURCE '{selected_source}'. "
+                "Choose 'openaq' or 'simulator'."
+            )
+
         count = 0
         try:
-            for reading in generator.stream_readings(interval_seconds=interval_seconds, limit=limit):
-                self.publish(reading)
+            if selected_source == "openaq":
+                if self.producer is None:
+                    raise RuntimeError(
+                        "Kafka is unavailable; refusing to report OpenAQ "
+                        "measurements as published."
+                    )
+                from ingestion.openaq_client import OpenAQClient
+
+                readings = OpenAQClient().stream_latest(
+                    interval_seconds=interval_seconds,
+                    limit=limit,
+                )
+            else:
+                from ingestion.sensor_generator import AirQualitySensorGenerator
+
+                readings = AirQualitySensorGenerator().stream_readings(
+                    interval_seconds=interval_seconds,
+                    limit=limit,
+                )
+
+            logger.info(
+                "Starting %s telemetry stream (interval: %ss, limit: %s)",
+                selected_source,
+                interval_seconds,
+                limit,
+            )
+            for reading in readings:
+                if not self.publish(reading):
+                    raise RuntimeError("Failed to publish telemetry to Kafka")
                 count += 1
-                if limit and count >= limit:
+                if limit is not None and count >= limit:
                     break
         except KeyboardInterrupt:
             logger.info("Kafka producer stopped by user.")
@@ -110,5 +146,16 @@ class AirQualityKafkaProducer:
 
 if __name__ == "__main__":
     producer = AirQualityKafkaProducer()
-    # Run test stream of 3 readings
-    producer.run_stream(interval_seconds=0.5, limit=3)
+    source = os.getenv("DATA_SOURCE", "openaq").lower()
+    default_interval = "60" if source == "openaq" else "2"
+    interval_seconds = float(
+        os.getenv("OPENAQ_POLL_INTERVAL_SECONDS", default_interval)
+        if source == "openaq"
+        else os.getenv("SIMULATOR_INTERVAL_SECONDS", default_interval)
+    )
+    limit_value = os.getenv("KAFKA_PRODUCER_LIMIT")
+    producer.run_stream(
+        interval_seconds=interval_seconds,
+        limit=int(limit_value) if limit_value else None,
+        source=source,
+    )

@@ -33,6 +33,18 @@ KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 TOPIC_RAW = os.getenv("KAFKA_TOPIC_RAW", "raw_data")
 TOPIC_PROCESSED = os.getenv("KAFKA_TOPIC_PROCESSED", "processed_data")
 TOPIC_ANOMALIES = os.getenv("KAFKA_TOPIC_ANOMALIES", "anomalies")
+TOPIC_INVALID = os.getenv("KAFKA_TOPIC_INVALID", "invalid_data")
+
+
+def commit_processed_offset(consumer: Any, message: Any) -> None:
+    """Commit only the specific record whose processing has completed."""
+    from kafka import TopicPartition
+    from kafka.structs import OffsetAndMetadata
+
+    consumer.commit({
+        TopicPartition(message.topic, message.partition):
+            OffsetAndMetadata(message.offset + 1, "")
+    })
 
 
 class SparkStreamProcessor:
@@ -78,6 +90,58 @@ class SparkStreamProcessor:
             "processed_records": processed,
             "anomalies": all_anomalies
         }
+
+    def process_and_persist(
+        self,
+        raw_message: Dict[str, Any],
+        database: Any,
+        publish: Any,
+    ) -> bool:
+        """Persist and publish one message; return False for a duplicate."""
+        result = self.process_message(raw_message)
+        quality_report = result["quality_report"]
+
+        if quality_report.get("error"):
+            publish(TOPIC_INVALID, {
+                "raw_record": raw_message,
+                "quality_report": quality_report,
+            })
+            return True
+        if quality_report.get("is_duplicate"):
+            logger.info(
+                "Skipping duplicate telemetry from %s at %s",
+                raw_message.get("sensor_id"),
+                raw_message.get("timestamp"),
+            )
+            return False
+
+        measurement_id = database.save_measurement(
+            result["processed_record"],
+            is_clean=quality_report["is_clean"],
+            completeness_score=quality_report["completeness_score"],
+        )
+        if measurement_id is None:
+            raise RuntimeError("PostgreSQL did not persist the measurement.")
+
+        processed_record = {
+            **result["processed_record"],
+            "measurement_id": measurement_id,
+            "quality_report": quality_report,
+        }
+        publish(TOPIC_PROCESSED, processed_record)
+
+        for anomaly in result["anomalies"]:
+            anomaly_id = database.save_anomaly(anomaly, measurement_id)
+            if anomaly_id is None:
+                raise RuntimeError(
+                    f"PostgreSQL did not persist anomaly {anomaly['anomaly_type']}."
+                )
+            publish(
+                TOPIC_ANOMALIES,
+                {**anomaly, "id": anomaly_id, "measurement_id": measurement_id},
+            )
+
+        return True
 
     def get_spark_streaming_query(self):
         """
@@ -130,21 +194,50 @@ class SparkStreamProcessor:
             return None
 
 
-if __name__ == "__main__":
+def run_kafka_pipeline() -> None:
+    """Consume raw telemetry and commit each offset after durable processing."""
+    from kafka import KafkaConsumer, KafkaProducer
+    from database.connection import db
+
+    consumer = KafkaConsumer(
+        TOPIC_RAW,
+        bootstrap_servers=KAFKA_BOOTSTRAP.split(","),
+        group_id=os.getenv("KAFKA_CONSUMER_GROUP", "air-quality-stream-processor"),
+        auto_offset_reset="earliest",
+        enable_auto_commit=False,
+        value_deserializer=lambda value: json.loads(value.decode("utf-8")),
+    )
+    producer = KafkaProducer(
+        bootstrap_servers=KAFKA_BOOTSTRAP.split(","),
+        value_serializer=lambda value: json.dumps(value).encode("utf-8"),
+        key_serializer=lambda key: key.encode("utf-8") if key else None,
+        acks="all",
+    )
     processor = SparkStreamProcessor()
-    dummy_msg = {
-        "sensor_id": "CAP_001",
-        "timestamp": "2026-11-15T15:00:00Z",
-        "location": {"lat": 48.8566, "lon": 2.3522},
-        "measurements": {
-            "pm2_5": 65.4,
-            "pm10": 115.0,
-            "no2": 42.0,
-            "o3": 75.0,
-            "temperature": 21.0,
-            "humidity": 60.0
-        },
-        "status": "active"
-    }
-    result = processor.process_message(dummy_msg)
-    print("Processed Result:", json.dumps(result, indent=2))
+
+    def publish(topic: str, payload: Dict[str, Any]) -> None:
+        future = producer.send(
+            topic,
+            key=payload.get("sensor_id"),
+            value=payload,
+        )
+        producer.flush()
+        future.get(timeout=10)
+
+    logger.info(
+        "Consuming %s and publishing processed records to %s and %s",
+        TOPIC_RAW,
+        TOPIC_PROCESSED,
+        TOPIC_ANOMALIES,
+    )
+    try:
+        for message in consumer:
+            processor.process_and_persist(message.value, db, publish)
+            commit_processed_offset(consumer, message)
+    finally:
+        consumer.close()
+        producer.close()
+
+
+if __name__ == "__main__":
+    run_kafka_pipeline()

@@ -14,7 +14,7 @@ Includes Airflow Sensor, BranchPythonOperator, MLflow integration, and Slack/Ema
 import os
 import sys
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../plugins")))
 
@@ -57,13 +57,42 @@ def on_pipeline_failure(context):
 
 # Task 1: Sensor to check data availability
 def check_data_availability(**kwargs):
-    """Sensor condition checking that fresh measurements exist in the database."""
+    """Wait until configured-source measurements are sufficiently recent."""
     from database.connection import db
-    records = db.get_recent_measurements(limit=10)
+    source = os.getenv("DATA_SOURCE", "openaq").lower()
+    sensor_id = (
+        f"OPENAQ_{os.getenv('OPENAQ_LOCATION_ID', '3847229')}"
+        if source == "openaq"
+        else None
+    )
+    records = db.get_recent_measurements(sensor_id=sensor_id, limit=1)
     if len(records) > 0:
-        logger.info(f"Data availability verified: {len(records)} recent records found.")
-        return True
-    logger.warning("No fresh sensor measurements detected. Waiting...")
+        if source != "openaq":
+            logger.info("Configured-source measurements are available.")
+            return True
+        timestamp = datetime.fromisoformat(
+            records[0]["timestamp"].replace("Z", "+00:00")
+        )
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        age_hours = (
+            datetime.now(timezone.utc) - timestamp
+        ).total_seconds() / 3600
+        max_age_hours = float(os.getenv("OPENAQ_MAX_STALENESS_HOURS", "24"))
+        if age_hours <= max_age_hours:
+            logger.info(
+                "OpenAQ data is fresh (%.1f hours old; limit %.1f hours).",
+                age_hours,
+                max_age_hours,
+            )
+            return True
+        logger.warning(
+            "Latest OpenAQ measurement is %.1f hours old; freshness limit is %.1f.",
+            age_hours,
+            max_age_hours,
+        )
+        return False
+    logger.warning("No configured-source measurements found. Waiting...")
     return False
 
 
@@ -74,26 +103,35 @@ def extract_and_validate(**kwargs):
     from processing.data_cleaning import DataCleaner
     cleaner = DataCleaner()
     records = db.get_recent_measurements(limit=200)
-    cleaned_count = 0
+    completeness_scores = []
     for r in records:
         payload = {
             "sensor_id": r["sensor_id"],
             "timestamp": r["timestamp"],
-            "location": {"lat": 48.8566, "lon": 2.3522},
+            "location": {"lat": None, "lon": None},
             "measurements": {
                 "pm2_5": r["pm2_5"], "pm10": r["pm10"], "no2": r["no2"],
                 "o3": r["o3"], "temperature": r["temperature"], "humidity": r["humidity"]
             },
-            "status": r["status"]
+            "status": r["status"],
+            "source": r.get("source", "simulator"),
         }
         _, report = cleaner.clean_record(payload)
-        if report["is_clean"]:
-            cleaned_count += 1
+        if "completeness_score" in report:
+            completeness_scores.append(report["completeness_score"])
 
-    completeness = (cleaned_count / len(records) * 100) if records else 100.0
+    completeness = (
+        sum(completeness_scores) / len(completeness_scores) * 100
+        if completeness_scores
+        else 100.0
+    )
     db.update_catalog_lineage(
         dataset="air_quality_batch",
-        source="air_quality_measurements",
+        source=(
+            "OpenAQ API"
+            if os.getenv("DATA_SOURCE", "openaq").lower() == "openaq"
+            else "simulator"
+        ),
         step="Data Quality Validation",
         dest="air_quality_measurements",
         rows=len(records),
@@ -106,6 +144,13 @@ def extract_and_validate(**kwargs):
 # Task 3: Model Training
 def train_model(**kwargs):
     """Executes ML pipeline training script and logs artifacts."""
+    if os.getenv("DATA_SOURCE", "openaq").lower() == "openaq":
+        from airflow.exceptions import AirflowSkipException
+
+        raise AirflowSkipException(
+            "Skipping synthetic-label training: OpenAQ history has no verified "
+            "ground-truth anomaly labels, so it cannot be promoted as an OpenAQ model."
+        )
     from ml.train import train_and_compare_models
     results = train_and_compare_models()
     kwargs["ti"].xcom_push(key="candidate_metrics", value=results["best_metrics"])

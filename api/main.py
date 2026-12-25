@@ -28,7 +28,10 @@ from ml.predict import predictor
 
 app = FastAPI(
     title="Air Quality Monitoring – Anomaly Detection API",
-    description="Real-time IoT Air Quality Streaming, ETL, and MLOps Anomaly Detection Service.",
+    description=(
+        "OpenAQ streaming and rule-based alerts, with a synthetic-data "
+        "classifier retained for demonstration."
+    ),
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc"
@@ -46,6 +49,10 @@ app.add_middleware(
 # Operational metrics counters
 SERVER_START_TIME = time.time()
 PREDICTION_COUNTER = 0
+OPENAQ_LOCATION_ID = int(os.getenv("OPENAQ_LOCATION_ID", "3847229"))
+OPENAQ_MAX_STALENESS_HOURS = float(
+    os.getenv("OPENAQ_MAX_STALENESS_HOURS", "24")
+)
 
 
 # Pydantic Schemas
@@ -80,6 +87,7 @@ class PredictionResponse(BaseModel):
     is_anomaly: bool
     latency_ms: float
     model_version: str
+    model_training_source: str
 
 
 # Endpoints
@@ -92,8 +100,10 @@ def get_health() -> Dict[str, Any]:
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "uptime_seconds": round(uptime, 1),
         "database_backend": db.backend_type,
+        "source_status": get_source_status(),
         "model_loaded": predictor.model is not None,
         "model_version": predictor.model_version,
+        "model_training_source": "synthetic_generated_telemetry",
         "total_predictions_served": PREDICTION_COUNTER
     }
 
@@ -101,7 +111,7 @@ def get_health() -> Dict[str, Any]:
 @app.post("/predict", response_model=PredictionResponse, tags=["Inference"])
 def predict_anomaly(payload: SensorTelemetryRequest) -> PredictionResponse:
     """
-    Evaluates real-time sensor reading and returns anomaly classification.
+    Evaluates a complete record using the bundled demonstration classifier.
     """
     global PREDICTION_COUNTER
     try:
@@ -153,8 +163,47 @@ def get_operational_metrics() -> Dict[str, Any]:
     return {
         "predictions_total": PREDICTION_COUNTER,
         "database_backend": db.backend_type,
+        "source_status": get_source_status(),
         "uptime_seconds": round(time.time() - SERVER_START_TIME, 2),
         "current_timestamp": datetime.now(timezone.utc).isoformat()
+    }
+
+
+@app.get("/source-status", tags=["Monitoring"])
+def get_source_status() -> Dict[str, Any]:
+    """Report whether the configured OpenAQ station has recent measurements."""
+    sensor_id = f"OPENAQ_{OPENAQ_LOCATION_ID}"
+    records = db.get_recent_measurements(sensor_id=sensor_id, limit=1)
+    if not records:
+        return {
+            "source": "openaq",
+            "sensor_id": sensor_id,
+            "status": "no_data",
+            "max_staleness_hours": OPENAQ_MAX_STALENESS_HOURS,
+            "last_measurement": None,
+        }
+
+    last_measurement = records[0]["timestamp"]
+    timestamp = datetime.fromisoformat(
+        last_measurement.replace("Z", "+00:00")
+    )
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    age_hours = max(
+        0.0,
+        (datetime.now(timezone.utc) - timestamp).total_seconds() / 3600,
+    )
+    return {
+        "source": records[0].get("source", "unknown"),
+        "sensor_id": sensor_id,
+        "status": (
+            "stale"
+            if age_hours > OPENAQ_MAX_STALENESS_HOURS
+            else "fresh"
+        ),
+        "max_staleness_hours": OPENAQ_MAX_STALENESS_HOURS,
+        "age_hours": round(age_hours, 2),
+        "last_measurement": last_measurement,
     }
 
 

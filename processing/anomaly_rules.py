@@ -46,13 +46,13 @@ class AnomalyRulesEngine:
         timestamp = payload.get("timestamp", "")
         meas = payload.get("measurements", {})
 
-        pm2_5 = meas.get("pm2_5", 0.0)
-        pm10 = meas.get("pm10", 0.0)
-        no2 = meas.get("no2", 0.0)
-        o3 = meas.get("o3", 0.0)
+        pm2_5 = meas.get("pm2_5")
+        pm10 = meas.get("pm10")
+        no2 = meas.get("no2")
+        o3 = meas.get("o3")
 
         # Rule 1: PM2.5 Exceedance
-        if pm2_5 >= self.thresholds["pm2_5_critical"]:
+        if pm2_5 is not None and pm2_5 >= self.thresholds["pm2_5_critical"]:
             anomalies.append({
                 "sensor_id": sensor_id,
                 "timestamp": timestamp,
@@ -62,7 +62,7 @@ class AnomalyRulesEngine:
                 "value_observed": pm2_5,
                 "threshold": self.thresholds["pm2_5_critical"]
             })
-        elif pm2_5 >= self.thresholds["pm2_5_alert"]:
+        elif pm2_5 is not None and pm2_5 >= self.thresholds["pm2_5_alert"]:
             anomalies.append({
                 "sensor_id": sensor_id,
                 "timestamp": timestamp,
@@ -74,7 +74,7 @@ class AnomalyRulesEngine:
             })
 
         # Rule 2: PM10 Exceedance
-        if pm10 >= self.thresholds["pm10_critical"]:
+        if pm10 is not None and pm10 >= self.thresholds["pm10_critical"]:
             anomalies.append({
                 "sensor_id": sensor_id,
                 "timestamp": timestamp,
@@ -84,7 +84,7 @@ class AnomalyRulesEngine:
                 "value_observed": pm10,
                 "threshold": self.thresholds["pm10_critical"]
             })
-        elif pm10 >= self.thresholds["pm10_alert"]:
+        elif pm10 is not None and pm10 >= self.thresholds["pm10_alert"]:
             anomalies.append({
                 "sensor_id": sensor_id,
                 "timestamp": timestamp,
@@ -96,7 +96,7 @@ class AnomalyRulesEngine:
             })
 
         # Rule 3: NO2 Exceedance (Traffic Smog)
-        if no2 >= self.thresholds["no2_critical"]:
+        if no2 is not None and no2 >= self.thresholds["no2_critical"]:
             anomalies.append({
                 "sensor_id": sensor_id,
                 "timestamp": timestamp,
@@ -106,7 +106,7 @@ class AnomalyRulesEngine:
                 "value_observed": no2,
                 "threshold": self.thresholds["no2_critical"]
             })
-        elif no2 >= self.thresholds["no2_hourly_alert"]:
+        elif no2 is not None and no2 >= self.thresholds["no2_hourly_alert"]:
             anomalies.append({
                 "sensor_id": sensor_id,
                 "timestamp": timestamp,
@@ -118,7 +118,7 @@ class AnomalyRulesEngine:
             })
 
         # Rule 4: Ozone (O3) Summer Peak
-        if o3 >= self.thresholds["o3_alert_threshold"]:
+        if o3 is not None and o3 >= self.thresholds["o3_alert_threshold"]:
             anomalies.append({
                 "sensor_id": sensor_id,
                 "timestamp": timestamp,
@@ -128,7 +128,7 @@ class AnomalyRulesEngine:
                 "value_observed": o3,
                 "threshold": self.thresholds["o3_alert_threshold"]
             })
-        elif o3 >= self.thresholds["o3_info_threshold"]:
+        elif o3 is not None and o3 >= self.thresholds["o3_info_threshold"]:
             anomalies.append({
                 "sensor_id": sensor_id,
                 "timestamp": timestamp,
@@ -141,9 +141,13 @@ class AnomalyRulesEngine:
 
         # Rule 5: Delta Spike Detection
         if sensor_id in self.previous_readings:
-            prev_pm2_5 = self.previous_readings[sensor_id].get("pm2_5", 0.0)
-            delta = abs(pm2_5 - prev_pm2_5)
-            if delta >= self.thresholds["delta_pm2_5_spike"]:
+            prev_pm2_5 = self.previous_readings[sensor_id].get("pm2_5")
+            delta = (
+                abs(pm2_5 - prev_pm2_5)
+                if pm2_5 is not None and prev_pm2_5 is not None
+                else None
+            )
+            if delta is not None and delta >= self.thresholds["delta_pm2_5_spike"]:
                 anomalies.append({
                     "sensor_id": sensor_id,
                     "timestamp": timestamp,
@@ -154,7 +158,11 @@ class AnomalyRulesEngine:
                     "threshold": self.thresholds["delta_pm2_5_spike"]
                 })
 
-        self.previous_readings[sensor_id] = meas
+        self.previous_readings[sensor_id] = {
+            key: value
+            for key, value in meas.items()
+            if isinstance(value, (int, float)) and not isinstance(value, bool)
+        }
         return anomalies
 
 

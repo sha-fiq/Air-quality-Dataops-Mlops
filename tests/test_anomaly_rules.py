@@ -27,6 +27,20 @@ def test_normal_reading_no_anomaly(engine):
     assert len(anomalies) == 0
 
 
+def test_partial_openaq_reading_checks_available_pollutants_only(engine):
+    reading = {
+        "sensor_id": "OPENAQ_3847229",
+        "timestamp": "2026-12-25T17:00:00Z",
+        "measurements": {"pm2_5": 90.0, "no2": None, "pm10": None, "o3": None},
+    }
+
+    anomalies = engine.evaluate(reading)
+
+    assert [anomaly["anomaly_type"] for anomaly in anomalies] == [
+        "PM2_5_CRITICAL_EXCEEDANCE"
+    ]
+
+
 def test_pm25_high_pollution_alert(engine):
     reading = {
         "sensor_id": "CAP_001",

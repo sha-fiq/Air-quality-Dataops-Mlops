@@ -61,23 +61,53 @@ class PostgresEngine:
         with self.get_conn() as conn:
             with conn.cursor() as cur:
                 try:
+                    if payload.get("source") == "openaq":
+                        location = payload.get("location", {})
+                        cur.execute("""
+                            INSERT INTO sensors (
+                                sensor_id, name, location_lat, location_lon,
+                                station_type, status
+                            ) VALUES (%s, %s, %s, %s, 'openaq', %s)
+                            ON CONFLICT (sensor_id) DO UPDATE SET
+                                name = EXCLUDED.name,
+                                location_lat = EXCLUDED.location_lat,
+                                location_lon = EXCLUDED.location_lon,
+                                status = EXCLUDED.status;
+                        """, (
+                            payload["sensor_id"],
+                            payload.get("source_location_name", "OpenAQ location"),
+                            location.get("lat"),
+                            location.get("lon"),
+                            payload.get("status", "active"),
+                        ))
                     cur.execute("""
                         INSERT INTO air_quality_measurements (
                             sensor_id, timestamp, pm2_5, pm10, no2, o3, temperature, humidity,
-                            status, is_clean, completeness_score
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (sensor_id, timestamp) DO NOTHING
+                            status, source, is_clean, completeness_score
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (sensor_id, timestamp) DO UPDATE SET
+                            pm2_5 = COALESCE(EXCLUDED.pm2_5, air_quality_measurements.pm2_5),
+                            pm10 = COALESCE(EXCLUDED.pm10, air_quality_measurements.pm10),
+                            no2 = COALESCE(EXCLUDED.no2, air_quality_measurements.no2),
+                            o3 = COALESCE(EXCLUDED.o3, air_quality_measurements.o3),
+                            temperature = COALESCE(EXCLUDED.temperature, air_quality_measurements.temperature),
+                            humidity = COALESCE(EXCLUDED.humidity, air_quality_measurements.humidity),
+                            status = EXCLUDED.status,
+                            source = EXCLUDED.source,
+                            is_clean = EXCLUDED.is_clean,
+                            completeness_score = EXCLUDED.completeness_score
                         RETURNING id;
                     """, (
                         payload["sensor_id"],
                         payload["timestamp"],
-                        float(meas["pm2_5"]),
-                        float(meas["pm10"]),
-                        float(meas["no2"]),
-                        float(meas["o3"]),
-                        float(meas["temperature"]),
-                        float(meas["humidity"]),
+                        float(meas["pm2_5"]) if meas.get("pm2_5") is not None else None,
+                        float(meas["pm10"]) if meas.get("pm10") is not None else None,
+                        float(meas["no2"]) if meas.get("no2") is not None else None,
+                        float(meas["o3"]) if meas.get("o3") is not None else None,
+                        float(meas["temperature"]) if meas.get("temperature") is not None else None,
+                        float(meas["humidity"]) if meas.get("humidity") is not None else None,
                         payload.get("status", "active"),
+                        payload.get("source", "simulator"),
                         bool(is_clean),
                         float(completeness_score),
                     ))
@@ -93,6 +123,25 @@ class PostgresEngine:
         with self.get_conn() as conn:
             with conn.cursor() as cur:
                 try:
+                    cur.execute(
+                        """
+                        SELECT id FROM anomalies
+                        WHERE sensor_id = %s AND timestamp = %s AND anomaly_type = %s
+                          AND measurement_id IS NOT DISTINCT FROM %s
+                        LIMIT 1;
+                        """,
+                        (
+                            anomaly_dict["sensor_id"],
+                            anomaly_dict["timestamp"],
+                            anomaly_dict["anomaly_type"],
+                            measurement_id,
+                        ),
+                    )
+                    existing = cur.fetchone()
+                    if existing:
+                        conn.commit()
+                        return existing[0]
+
                     cur.execute("""
                         INSERT INTO anomalies (
                             measurement_id, sensor_id, timestamp, anomaly_type, severity,
@@ -166,6 +215,17 @@ class PostgresEngine:
                         r["created_at"] = r["created_at"].isoformat()
                 return rows
 
+    def get_sensors(self) -> List[Dict[str, Any]]:
+        with self.get_conn() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute("""
+                    SELECT sensor_id, name, location_lat AS lat, location_lon AS lon,
+                           station_type, status
+                    FROM sensors
+                    ORDER BY sensor_id;
+                """)
+                return [dict(row) for row in cur.fetchall()]
+
     def get_anomalies(self, limit: int = 50) -> List[Dict[str, Any]]:
         with self.get_conn() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -223,6 +283,9 @@ class DatabaseManager:
 
     def get_recent_measurements(self, sensor_id: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
         return self.engine.get_recent_measurements(sensor_id, limit)
+
+    def get_sensors(self) -> List[Dict[str, Any]]:
+        return self.engine.get_sensors()
 
     def get_anomalies(self, limit: int = 50) -> List[Dict[str, Any]]:
         return self.engine.get_anomalies(limit)
