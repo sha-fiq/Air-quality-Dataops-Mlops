@@ -36,6 +36,15 @@ default_args = {
 
 def execute_historical_backfill(**kwargs):
     """Generates and processes historical sensor data for backfilled interval."""
+    if os.getenv("DATA_SOURCE", "openaq").lower() == "openaq":
+        from airflow.exceptions import AirflowSkipException
+
+        raise AirflowSkipException(
+            "Synthetic historical samples are disabled for OpenAQ mode. "
+            "Use `docker compose --profile backfill run --rm openaq-backfill` "
+            "to backfill measured station data."
+        )
+
     from ingestion.sensor_generator import AirQualitySensorGenerator
     from database.connection import db
     from processing.spark_streaming import SparkStreamProcessor

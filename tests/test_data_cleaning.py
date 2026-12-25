@@ -50,6 +50,27 @@ def test_validate_schema_missing_measurement(cleaner, valid_payload):
     assert "Missing measurement key" in err
 
 
+def test_openaq_partial_reading_preserves_unmeasured_fields(cleaner):
+    payload = {
+        "sensor_id": "OPENAQ_3847229",
+        "timestamp": "2026-12-25T17:00:00Z",
+        "location": {"lat": 34.0, "lon": -6.0},
+        "measurements": {"pm2_5": 12.5, "no2": 24.0},
+        "status": "active",
+        "source": "openaq",
+    }
+
+    cleaned, report = cleaner.clean_record(payload)
+
+    assert cleaned["measurements"]["pm2_5"] == 12.5
+    assert cleaned["measurements"]["no2"] == 24.0
+    assert cleaned["measurements"]["pm10"] is None
+    assert cleaned["measurements"]["temperature"] is None
+    assert report["completeness_score"] == pytest.approx(2 / 6)
+    assert report["is_clean"] is False
+    assert "humidity" in report["missing_fields"]
+
+
 def test_clean_record_clipping(cleaner, valid_payload):
     # Pass negative NO2 and extreme PM2.5
     valid_payload["measurements"]["no2"] = -50.0

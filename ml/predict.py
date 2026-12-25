@@ -88,7 +88,8 @@ class AnomalyPredictor:
             "anomaly_probability": round(prob, 4),
             "is_anomaly": bool(prediction_label == 1),
             "latency_ms": round(latency_ms, 3),
-            "model_version": self.model_version
+            "model_version": self.model_version,
+            "model_training_source": "synthetic_generated_telemetry",
         }
 
 

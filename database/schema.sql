@@ -18,18 +18,29 @@ CREATE TABLE IF NOT EXISTS air_quality_measurements (
     id SERIAL PRIMARY KEY,
     sensor_id VARCHAR(50) NOT NULL REFERENCES sensors(sensor_id) ON DELETE CASCADE,
     timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
-    pm2_5 DOUBLE PRECISION NOT NULL,
-    pm10 DOUBLE PRECISION NOT NULL,
-    no2 DOUBLE PRECISION NOT NULL,
-    o3 DOUBLE PRECISION NOT NULL,
-    temperature DOUBLE PRECISION NOT NULL,
-    humidity DOUBLE PRECISION NOT NULL,
+    pm2_5 DOUBLE PRECISION,
+    pm10 DOUBLE PRECISION,
+    no2 DOUBLE PRECISION,
+    o3 DOUBLE PRECISION,
+    temperature DOUBLE PRECISION,
+    humidity DOUBLE PRECISION,
     status VARCHAR(50) DEFAULT 'active',
+    source VARCHAR(50) NOT NULL DEFAULT 'simulator',
     is_clean BOOLEAN DEFAULT TRUE,
     completeness_score DOUBLE PRECISION DEFAULT 1.0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_sensor_measurement UNIQUE (sensor_id, timestamp)
 );
+
+ALTER TABLE air_quality_measurements
+    ADD COLUMN IF NOT EXISTS humidity DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS source VARCHAR(50) NOT NULL DEFAULT 'simulator',
+    ALTER COLUMN pm2_5 DROP NOT NULL,
+    ALTER COLUMN pm10 DROP NOT NULL,
+    ALTER COLUMN no2 DROP NOT NULL,
+    ALTER COLUMN o3 DROP NOT NULL,
+    ALTER COLUMN temperature DROP NOT NULL,
+    ALTER COLUMN humidity DROP NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_measurements_sensor_ts ON air_quality_measurements(sensor_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_measurements_timestamp ON air_quality_measurements(timestamp);

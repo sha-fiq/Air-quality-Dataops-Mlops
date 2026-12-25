@@ -56,9 +56,13 @@ class DataCleaner:
         if not isinstance(meas, dict):
             return False, "Missing or non-dict measurements field"
 
-        for mk in REQUIRED_MEASUREMENT_KEYS:
-            if mk not in meas:
-                return False, f"Missing measurement key: {mk}"
+        if payload.get("source") == "openaq":
+            if not any(meas.get(key) is not None for key in REQUIRED_MEASUREMENT_KEYS):
+                return False, "OpenAQ record contains no supported measurement values"
+        else:
+            for mk in REQUIRED_MEASUREMENT_KEYS:
+                if mk not in meas:
+                    return False, f"Missing measurement key: {mk}"
 
         # Timestamp validation
         try:
@@ -106,9 +110,13 @@ class DataCleaner:
 
         sanitized_fields = []
         meas = payload["measurements"]
+        is_openaq_record = payload.get("source") == "openaq"
 
         for field, (min_val, max_val) in self.bounds.items():
             raw_val = meas.get(field)
+            if raw_val is None and is_openaq_record:
+                cleaned["measurements"][field] = None
+                continue
             if raw_val is None or not isinstance(raw_val, (int, float)):
                 # Default fallback imputation
                 val = 0.0
@@ -124,12 +132,38 @@ class DataCleaner:
 
             cleaned["measurements"][field] = round(val, 2)
 
+        missing_fields = (
+            [
+                field
+                for field in self.bounds
+                if meas.get(field) is None
+            ]
+            if is_openaq_record
+            else []
+        )
+        completeness_score = (
+            sum(cleaned["measurements"][field] is not None for field in self.bounds)
+            / len(self.bounds)
+            if is_openaq_record
+            else 1.0 - (len(sanitized_fields) / len(self.bounds))
+        )
         quality_report = {
-            "is_clean": len(sanitized_fields) == 0 and is_unique,
+            "is_clean": (
+                len(sanitized_fields) == 0 and is_unique and not missing_fields
+            ),
             "is_duplicate": not is_unique,
             "sanitized_fields": sanitized_fields,
-            "completeness_score": 1.0 - (len(sanitized_fields) / len(self.bounds))
+            "missing_fields": missing_fields,
+            "completeness_score": completeness_score,
         }
+
+        if is_openaq_record:
+            cleaned["source"] = "openaq"
+            cleaned["measurement_timestamps"] = payload.get(
+                "measurement_timestamps", {}
+            )
+            cleaned["source_location_id"] = payload.get("source_location_id")
+            cleaned["source_location_name"] = payload.get("source_location_name")
 
         return cleaned, quality_report
 
