@@ -128,11 +128,10 @@ services:
       context: .
       dockerfile: docker/Dockerfile.ingestion
     environment:
-      DATA_SOURCE: ${DATA_SOURCE:-openaq}
       OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
       OPENAQ_LOCATION_ID: ${OPENAQ_LOCATION_ID:-3847229}
       OPENAQ_POLL_INTERVAL_SECONDS: ${OPENAQ_POLL_INTERVAL_SECONDS:-60}
-      OPENAQ_MAX_STALENESS_HOURS: ${OPENAQ_MAX_STALENESS_HOURS:-24}
+      OPENAQ_MAX_STALENESS_HOURS: ${OPENAQ_MAX_STALENESS_HOURS:-1}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       kafka:
@@ -177,14 +176,12 @@ services:
       dockerfile: docker/Dockerfile.api
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-airquality}:${POSTGRES_PASSWORD:-airquality_pass}@postgres:5432/${POSTGRES_DB:-airquality_db}
-      MLFLOW_TRACKING_URI: http://mlflow:5000
       OPENAQ_LOCATION_ID: ${OPENAQ_LOCATION_ID:-3847229}
-      OPENAQ_MAX_STALENESS_HOURS: ${OPENAQ_MAX_STALENESS_HOURS:-24}
+      OPENAQ_MAX_STALENESS_HOURS: ${OPENAQ_MAX_STALENESS_HOURS:-1}
     ports:
       - "8000:8000"
     volumes:
       - ./api:/app/api:ro
-      - ./ml/predict.py:/app/ml/predict.py:ro
     depends_on:
       db-migrate:
         condition: service_completed_successfully
@@ -198,8 +195,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-airquality}:${POSTGRES_PASSWORD:-airquality_pass}@postgres:5432/${POSTGRES_DB:-airquality_db}
       OPENAQ_LOCATION_ID: ${OPENAQ_LOCATION_ID:-3847229}
-      OPENAQ_MAX_STALENESS_HOURS: ${OPENAQ_MAX_STALENESS_HOURS:-24}
-      DATA_SOURCE: ${DATA_SOURCE:-openaq}
+      OPENAQ_MAX_STALENESS_HOURS: ${OPENAQ_MAX_STALENESS_HOURS:-1}
     ports:
       - "8501:8501"
     depends_on:

@@ -5,7 +5,7 @@ Air Quality Monitoring – Real-Time Anomaly Detection Platform
 
 Required endpoints:
 - GET /health: Healthcheck & service status
-- POST /predict: Real-time ML anomaly prediction with Pydantic validation
+- POST /predict: Explicitly unavailable until an OpenAQ model is validated
 - GET /anomalies: Query detected anomalies with severity filters
 - GET /measurements: Query historical sensor records
 - GET /catalog: Data lineage & DataOps quality metadata
@@ -20,17 +20,15 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from database.connection import db
-from ml.predict import predictor
 
 app = FastAPI(
     title="Air Quality Monitoring – Anomaly Detection API",
     description=(
-        "OpenAQ streaming and rule-based alerts, with a synthetic-data "
-        "classifier retained for demonstration."
+        "Configured OpenAQ measurements, source freshness, and rule-based alerts. "
+        "Classifier inference is disabled until it is validated on reviewed OpenAQ labels."
     ),
     version="1.0.0",
     docs_url="/docs",
@@ -51,43 +49,8 @@ SERVER_START_TIME = time.time()
 PREDICTION_COUNTER = 0
 OPENAQ_LOCATION_ID = int(os.getenv("OPENAQ_LOCATION_ID", "3847229"))
 OPENAQ_MAX_STALENESS_HOURS = float(
-    os.getenv("OPENAQ_MAX_STALENESS_HOURS", "24")
+    os.getenv("OPENAQ_MAX_STALENESS_HOURS", "1")
 )
-
-
-# Pydantic Schemas
-class LocationSchema(BaseModel):
-    lat: float = Field(..., ge=-90.0, le=90.0, example=48.8566)
-    lon: float = Field(..., ge=-180.0, le=180.0, example=2.3522)
-
-
-class MeasurementsSchema(BaseModel):
-    pm2_5: float = Field(..., ge=0.0, le=500.0, example=12.5, description="Particulate Matter 2.5 in µg/m³")
-    pm10: float = Field(..., ge=0.0, le=600.0, example=25.3, description="Particulate Matter 10 in µg/m³")
-    no2: float = Field(..., ge=0.0, le=400.0, example=40.2, description="Nitrogen Dioxide in µg/m³")
-    o3: float = Field(..., ge=0.0, le=500.0, example=80.1, description="Ozone in µg/m³")
-    temperature: float = Field(..., ge=-25.0, le=60.0, example=22.5, description="Temperature in °C")
-    humidity: float = Field(..., ge=0.0, le=100.0, example=65.0, description="Relative Humidity in %")
-
-
-class SensorTelemetryRequest(BaseModel):
-    sensor_id: str = Field(..., example="CAP_001")
-    timestamp: str = Field(..., example="2026-11-15T14:30:00Z")
-    location: LocationSchema
-    measurements: MeasurementsSchema
-    status: Optional[str] = Field("active", example="active")
-
-
-class PredictionResponse(BaseModel):
-    sensor_id: str
-    timestamp: str
-    prediction_label: int
-    prediction_status: str
-    anomaly_probability: float
-    is_anomaly: bool
-    latency_ms: float
-    model_version: str
-    model_training_source: str
 
 
 # Endpoints
@@ -101,33 +64,26 @@ def get_health() -> Dict[str, Any]:
         "uptime_seconds": round(uptime, 1),
         "database_backend": db.backend_type,
         "source_status": get_source_status(),
-        "model_loaded": predictor.model is not None,
-        "model_version": predictor.model_version,
+        "model_loaded": False,
+        "model_version": None,
+        "model_status": "disabled_unvalidated_for_openaq",
         "model_training_source": "synthetic_generated_telemetry",
         "total_predictions_served": PREDICTION_COUNTER
     }
 
 
-@app.post("/predict", response_model=PredictionResponse, tags=["Inference"])
-def predict_anomaly(payload: SensorTelemetryRequest) -> PredictionResponse:
+@app.post("/predict", tags=["Inference"])
+def predict_anomaly() -> None:
     """
-    Evaluates a complete record using the bundled demonstration classifier.
+    Prediction is unavailable until a model is validated on reviewed OpenAQ labels.
     """
-    global PREDICTION_COUNTER
-    try:
-        data_dict = payload.model_dump()
-        result = predictor.predict_single(data_dict)
-
-        # Record prediction into database for lineage and auditability
-        db.save_prediction(result)
-        PREDICTION_COUNTER += 1
-
-        return PredictionResponse(**result)
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Inference error: {str(e)}"
-        )
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=(
+            "Classifier inference is disabled: the available model was trained "
+            "on generated data and is not validated for OpenAQ observations."
+        ),
+    )
 
 
 @app.get("/anomalies", tags=["Data"])
@@ -135,8 +91,9 @@ def get_anomalies(
     limit: int = Query(50, ge=1, le=500),
     severity: Optional[str] = Query(None, description="Filter by severity: LOW, MEDIUM, HIGH, CRITICAL")
 ) -> List[Dict[str, Any]]:
-    """Returns list of detected anomalies from database."""
-    anomalies = db.get_anomalies(limit=limit)
+    """Returns rule alerts for the configured OpenAQ location."""
+    sensor_id = f"OPENAQ_{OPENAQ_LOCATION_ID}"
+    anomalies = db.get_anomalies(limit=limit, sensor_id=sensor_id)
     if severity:
         anomalies = [a for a in anomalies if a.get("severity") == severity.upper()]
     return anomalies
@@ -147,14 +104,23 @@ def get_measurements(
     sensor_id: Optional[str] = Query(None, description="Optional sensor filter"),
     limit: int = Query(100, ge=1, le=1000)
 ) -> List[Dict[str, Any]]:
-    """Returns latest sensor measurements."""
-    return db.get_recent_measurements(sensor_id=sensor_id, limit=limit)
+    """Returns measurements only for the configured OpenAQ location."""
+    configured_sensor_id = f"OPENAQ_{OPENAQ_LOCATION_ID}"
+    if sensor_id and sensor_id != configured_sensor_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only configured OpenAQ sensor {configured_sensor_id} is available.",
+        )
+    return db.get_recent_measurements(
+        sensor_id=configured_sensor_id,
+        limit=limit,
+    )
 
 
 @app.get("/catalog", tags=["DataOps"])
 def get_data_catalog() -> List[Dict[str, Any]]:
-    """Returns data lineage and freshness catalog."""
-    return db.get_catalog_lineage()
+    """Returns data lineage and freshness for OpenAQ ingestion only."""
+    return db.get_catalog_lineage(source_type="OpenAQ API")
 
 
 @app.get("/metrics", tags=["DataOps"])

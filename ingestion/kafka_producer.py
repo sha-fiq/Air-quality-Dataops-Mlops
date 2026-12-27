@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""
-Apache Kafka Producer for IoT Air Quality Telemetry
-Air Quality Monitoring – Real-Time Anomaly Detection Platform
-
-Publishes simulated sensor readings to the `raw_data` Kafka topic.
-Includes reconnection logic, graceful error recovery, and optional fallback buffer.
-"""
+"""Publish OpenAQ readings to the raw Kafka topic."""
 
 import os
 import sys
@@ -92,41 +86,24 @@ class AirQualityKafkaProducer:
         self,
         interval_seconds: float = 60.0,
         limit: Optional[int] = None,
-        source: Optional[str] = None,
     ):
-        """Publish OpenAQ readings or simulated telemetry according to DATA_SOURCE."""
-        selected_source = (source or os.getenv("DATA_SOURCE", "openaq")).lower()
-        if selected_source not in {"openaq", "simulator"}:
-            raise ValueError(
-                f"Unsupported DATA_SOURCE '{selected_source}'. "
-                "Choose 'openaq' or 'simulator'."
-            )
-
+        """Poll OpenAQ and publish changed real observations."""
         count = 0
         try:
-            if selected_source == "openaq":
-                if self.producer is None:
-                    raise RuntimeError(
-                        "Kafka is unavailable; refusing to report OpenAQ "
-                        "measurements as published."
-                    )
-                from ingestion.openaq_client import OpenAQClient
-
-                readings = OpenAQClient().stream_latest(
-                    interval_seconds=interval_seconds,
-                    limit=limit,
+            if self.producer is None:
+                raise RuntimeError(
+                    "Kafka is unavailable; refusing to report OpenAQ "
+                    "measurements as published."
                 )
-            else:
-                from ingestion.sensor_generator import AirQualitySensorGenerator
+            from ingestion.openaq_client import OpenAQClient
 
-                readings = AirQualitySensorGenerator().stream_readings(
-                    interval_seconds=interval_seconds,
-                    limit=limit,
-                )
+            readings = OpenAQClient().stream_latest(
+                interval_seconds=interval_seconds,
+                limit=limit,
+            )
 
             logger.info(
-                "Starting %s telemetry stream (interval: %ss, limit: %s)",
-                selected_source,
+                "Starting OpenAQ polling (interval: %ss, limit: %s)",
                 interval_seconds,
                 limit,
             )
@@ -146,16 +123,9 @@ class AirQualityKafkaProducer:
 
 if __name__ == "__main__":
     producer = AirQualityKafkaProducer()
-    source = os.getenv("DATA_SOURCE", "openaq").lower()
-    default_interval = "60" if source == "openaq" else "2"
-    interval_seconds = float(
-        os.getenv("OPENAQ_POLL_INTERVAL_SECONDS", default_interval)
-        if source == "openaq"
-        else os.getenv("SIMULATOR_INTERVAL_SECONDS", default_interval)
-    )
+    interval_seconds = float(os.getenv("OPENAQ_POLL_INTERVAL_SECONDS", "60"))
     limit_value = os.getenv("KAFKA_PRODUCER_LIMIT")
     producer.run_stream(
         interval_seconds=interval_seconds,
         limit=int(limit_value) if limit_value else None,
-        source=source,
     )

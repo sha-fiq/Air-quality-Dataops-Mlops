@@ -118,6 +118,37 @@ def test_process_and_persist_sends_invalid_records_to_quarantine():
     assert published[0][0] == "invalid_data"
 
 
+def test_process_and_persist_quarantines_non_openaq_records():
+    class FakeDatabase:
+        saves = 0
+
+        def save_measurement(self, *args, **kwargs):
+            self.saves += 1
+            return 1
+
+    database = FakeDatabase()
+    published = []
+    simulator_record = {
+        "sensor_id": "CAP_001",
+        "timestamp": "2026-12-25T17:00:00Z",
+        "location": {"lat": 34.0, "lon": -6.0},
+        "measurements": {"pm2_5": 12.0},
+        "status": "active",
+        "source": "simulator",
+    }
+
+    handled = SparkStreamProcessor().process_and_persist(
+        simulator_record,
+        database,
+        lambda topic, payload: published.append((topic, payload)),
+    )
+
+    assert handled is True
+    assert database.saves == 0
+    assert published[0][0] == "invalid_data"
+    assert "Only OpenAQ sensor" in published[0][1]["quality_report"]["error"]
+
+
 def test_process_and_persist_skips_duplicate_records():
     class FakeDatabase:
         saves = 0

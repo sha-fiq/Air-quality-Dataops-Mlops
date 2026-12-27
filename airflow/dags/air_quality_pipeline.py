@@ -57,19 +57,11 @@ def on_pipeline_failure(context):
 
 # Task 1: Sensor to check data availability
 def check_data_availability(**kwargs):
-    """Wait until configured-source measurements are sufficiently recent."""
+    """Wait until the configured OpenAQ station has sufficiently recent data."""
     from database.connection import db
-    source = os.getenv("DATA_SOURCE", "openaq").lower()
-    sensor_id = (
-        f"OPENAQ_{os.getenv('OPENAQ_LOCATION_ID', '3847229')}"
-        if source == "openaq"
-        else None
-    )
+    sensor_id = f"OPENAQ_{os.getenv('OPENAQ_LOCATION_ID', '3847229')}"
     records = db.get_recent_measurements(sensor_id=sensor_id, limit=1)
     if len(records) > 0:
-        if source != "openaq":
-            logger.info("Configured-source measurements are available.")
-            return True
         timestamp = datetime.fromisoformat(
             records[0]["timestamp"].replace("Z", "+00:00")
         )
@@ -78,7 +70,7 @@ def check_data_availability(**kwargs):
         age_hours = (
             datetime.now(timezone.utc) - timestamp
         ).total_seconds() / 3600
-        max_age_hours = float(os.getenv("OPENAQ_MAX_STALENESS_HOURS", "24"))
+        max_age_hours = float(os.getenv("OPENAQ_MAX_STALENESS_HOURS", "1"))
         if age_hours <= max_age_hours:
             logger.info(
                 "OpenAQ data is fresh (%.1f hours old; limit %.1f hours).",
@@ -102,7 +94,8 @@ def extract_and_validate(**kwargs):
     from database.connection import db
     from processing.data_cleaning import DataCleaner
     cleaner = DataCleaner()
-    records = db.get_recent_measurements(limit=200)
+    sensor_id = f"OPENAQ_{os.getenv('OPENAQ_LOCATION_ID', '3847229')}"
+    records = db.get_recent_measurements(sensor_id=sensor_id, limit=200)
     completeness_scores = []
     for r in records:
         payload = {
@@ -114,7 +107,7 @@ def extract_and_validate(**kwargs):
                 "o3": r["o3"], "temperature": r["temperature"], "humidity": r["humidity"]
             },
             "status": r["status"],
-            "source": r.get("source", "simulator"),
+            "source": r.get("source", "openaq"),
         }
         _, report = cleaner.clean_record(payload)
         if "completeness_score" in report:
@@ -127,11 +120,7 @@ def extract_and_validate(**kwargs):
     )
     db.update_catalog_lineage(
         dataset="air_quality_batch",
-        source=(
-            "OpenAQ API"
-            if os.getenv("DATA_SOURCE", "openaq").lower() == "openaq"
-            else "simulator"
-        ),
+        source="OpenAQ API",
         step="Data Quality Validation",
         dest="air_quality_measurements",
         rows=len(records),
@@ -143,19 +132,13 @@ def extract_and_validate(**kwargs):
 
 # Task 3: Model Training
 def train_model(**kwargs):
-    """Executes ML pipeline training script and logs artifacts."""
-    if os.getenv("DATA_SOURCE", "openaq").lower() == "openaq":
-        from airflow.exceptions import AirflowSkipException
+    """Skip model training until reviewed OpenAQ labels are available."""
+    from airflow.exceptions import AirflowSkipException
 
-        raise AirflowSkipException(
-            "Skipping synthetic-label training: OpenAQ history has no verified "
-            "ground-truth anomaly labels, so it cannot be promoted as an OpenAQ model."
-        )
-    from ml.train import train_and_compare_models
-    results = train_and_compare_models()
-    kwargs["ti"].xcom_push(key="candidate_metrics", value=results["best_metrics"])
-    kwargs["ti"].xcom_push(key="candidate_model_path", value=results["best_model_path"])
-    return results["best_metrics"]
+    raise AirflowSkipException(
+        "OpenAQ-only mode: supervised training is disabled until reviewed "
+        "OpenAQ anomaly labels are available."
+    )
 
 
 # Task 5: Decision Branching

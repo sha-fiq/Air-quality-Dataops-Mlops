@@ -137,6 +137,11 @@ def test_save_anomaly(test_db):
     anomalies = test_db.get_anomalies(limit=50)
     assert len(anomalies) >= 1
     assert any(a["anomaly_type"] == "PM2_5_ALERT" for a in anomalies)
+    sensor_anomalies = test_db.get_anomalies(
+        limit=50,
+        sensor_id="CAP_001",
+    )
+    assert all(a["sensor_id"] == "CAP_001" for a in sensor_anomalies)
 
 
 def test_save_anomaly_is_idempotent(test_db):
@@ -182,6 +187,6 @@ def test_catalog_lineage(test_db):
         rows=10,
         comp=100.0
     )
-    catalog = test_db.get_catalog_lineage()
+    catalog = test_db.get_catalog_lineage(source_type="unit_test")
     assert len(catalog) >= 1
     assert catalog[0]["dataset_name"] == "test_batch"

@@ -97,7 +97,24 @@ class SparkStreamProcessor:
         database: Any,
         publish: Any,
     ) -> bool:
-        """Persist and publish one message; return False for a duplicate."""
+        """Persist OpenAQ messages and quarantine records from other sources."""
+        expected_sensor_id = (
+            f"OPENAQ_{os.getenv('OPENAQ_LOCATION_ID', '3847229')}"
+        )
+        if (
+            raw_message.get("source") != "openaq"
+            or raw_message.get("sensor_id") != expected_sensor_id
+        ):
+            publish(TOPIC_INVALID, {
+                "raw_record": raw_message,
+                "quality_report": {
+                    "error": (
+                        f"Only OpenAQ sensor {expected_sensor_id} is accepted."
+                    ),
+                },
+            })
+            return True
+
         result = self.process_message(raw_message)
         quality_report = result["quality_report"]
 
