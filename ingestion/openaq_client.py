@@ -88,7 +88,7 @@ class OpenAQClient:
         self.max_staleness_hours = (
             max_staleness_hours
             if max_staleness_hours is not None
-            else float(os.getenv("OPENAQ_MAX_STALENESS_HOURS", "24"))
+            else float(os.getenv("OPENAQ_MAX_STALENESS_HOURS", "1"))
         )
         if self.max_staleness_hours <= 0:
             raise ValueError("max_staleness_hours must be positive")

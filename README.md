@@ -1,14 +1,15 @@
 # Air Quality DataOps/MLOps
 
-An air-quality data platform that ingests station observations from OpenAQ,
-processes them through Kafka, persists measurements and rule alerts in
-PostgreSQL, and exposes them through an API and dashboard. A simulator is
-available for explicitly labeled demonstrations.
+An OpenAQ-only air-quality data platform that polls a configured station,
+processes its measurements through Kafka, persists observations and rule
+alerts in PostgreSQL, and presents the results through an API and dashboard.
+The runtime producer accepts only OpenAQ, the worker quarantines non-OpenAQ
+records, and the API/dashboard expose only the configured OpenAQ station.
 
-> **Data and model status:** OpenAQ observations are real source data, but the
-> station is not guaranteed to report continuously. Check `/source-status`
-> before calling the feed real-time. The bundled classifier was trained on
-> generated data; it is not a model validated on OpenAQ observations.
+> **Freshness:** Polling OpenAQ every 60 seconds does not make the station
+> measure or upload data every 60 seconds. Each observation keeps its source
+> timestamp, and older observations are retained but clearly marked stale.
+> Check `/source-status` before describing readings as current.
 
 ## Architecture
 
@@ -72,9 +73,13 @@ Within the Compose network, services use their Compose names (for example,
 ## OpenAQ data and history
 
 OpenAQ location `3847229` is the default source. The producer polls its
-`/v3/locations/{id}/latest` endpoint and publishes changed snapshots to
-`raw_data`. Polling does not make the source update more often; the endpoint
-can return old observations.
+`/v3/locations/{id}/latest` endpoint every 60 seconds by default and publishes
+changed snapshots to `raw_data`. OpenAQ may return the same measurement on
+successive polls, or measurements whose timestamps are already old. Polling
+cannot make the station produce data more often.
+The Streamlit dashboard refreshes its view every 60 seconds. See the
+[OpenAQ Latest documentation](https://docs.openaq.org/resources/latest) for
+the meaning and limitations of “latest”.
 
 To publish recent station history once:
 
@@ -87,6 +92,11 @@ sensors using `datetime_from` and `datetime_to`, groups values with matching
 timestamps, and marks records as historical. Live polling remains a separate
 producer process.
 
+History/backfill is also fetched only from OpenAQ. It is retained so the
+dashboard can show station trends, but historical records are labeled
+`historical` and must not be presented as live readings. The latest timestamp
+is used for the separate fresh/stale indicator.
+
 Only reported values are stored. Unavailable pollutants remain SQL `NULL`,
 not fabricated zeros. The configured station has provided PM2.5, temperature,
 and humidity in the verified data; PM10, NO2, and O3 may be unavailable.
@@ -97,33 +107,52 @@ reading can have a low completeness score.
 
 - The worker validates and cleans each Kafka record, stores the measurement
   and rule alerts in PostgreSQL, then publishes results to `processed_data`
-  and `anomalies`. Invalid records are sent to `invalid_data`.
+  and `anomalies`. Records that are not from the configured OpenAQ sensor are
+  quarantined to `invalid_data`.
 - Kafka offsets are committed only after database persistence and required
   output delivery succeed. Database upserts and anomaly checks make replay
   idempotent. The overall Kafka/PostgreSQL workflow is at-least-once, not a
   cross-system exactly-once transaction.
 - `/source-status` reports whether the latest observation is fresh or older
-  than `OPENAQ_MAX_STALENESS_HOURS` (24 hours by default). API service health
+  than `OPENAQ_MAX_STALENESS_HOURS` (1 hour by default). API service health
   and source freshness are separate signals.
 - Rule alerts are transparent threshold events, not certified AQI or medical
   advice. They run only for pollutant values that are present.
-- Set `DATA_SOURCE=simulator` only when deliberately demonstrating generated
-  telemetry. Simulator records remain labeled `source=simulator`.
 
 ## Airflow and model limitations
 
 Airflow uses `LocalExecutor` and a dedicated PostgreSQL metadata database. The
 `air_quality_monitoring_pipeline` DAG checks data freshness and records
-completeness/lineage. In OpenAQ mode, it skips supervised training and
-promotion because the project does not have independently verified OpenAQ
-labels. The manual Airflow historical DAG also skips simulator data in OpenAQ
-mode; use the Compose backfill command above for measured history.
+completeness/lineage for the configured OpenAQ station. Supervised training
+and promotion are disabled because the project does not have independently
+verified OpenAQ labels. Historical OpenAQ data is fetched by the separate
+Compose backfill command above; the legacy Airflow-generated backfill workflow
+is disabled.
 
 The current classifier uses generated telemetry and threshold-derived labels.
-It demonstrates feature engineering and inference, but its metrics do not
-establish accuracy on real station data. The API loads local model artifacts;
-it does not currently serve a model from the MLflow Registry. Real-data model
-evaluation and registry-backed serving are future work.
+It demonstrates feature engineering, but its metrics do not establish accuracy
+on real station data. The `/predict` API is disabled and the dashboard does not
+offer synthetic inference. Real-data model evaluation and registry-backed
+serving can only be added after obtaining reviewed OpenAQ labels.
+
+## Why the platform has these components
+
+| Component | Why it is used |
+| --- | --- |
+| OpenAQ client / producer | Authenticates, polls the configured station, normalizes units, tracks timestamps, and sends only changed observations. |
+| Kafka | Buffers and decouples source polling from processing; a consumer can resume after a temporary processing outage. |
+| Python stream processor | Validates records, preserves missing readings as `NULL`, runs explainable threshold checks, and routes invalid messages separately. |
+| PostgreSQL | Keeps durable measurements, provenance, alerts, and history for queries and charts. |
+| FastAPI | Provides stable health, freshness, measurements, and alert endpoints to other clients. |
+| Streamlit | Lets a person inspect the configured station, time series, missing fields, alerts, and stale status. |
+| Airflow | Runs scheduled freshness and data-quality checks. It does not poll or process every Kafka message. |
+| MLflow / classifier | Tracking infrastructure is retained for the MLOps project, but no classifier is trusted for OpenAQ until real reviewed labels exist. |
+| Docker Compose | Starts the services together with network addresses, dependencies, health checks, and persistent volumes. |
+
+For a minimal OpenAQ display, the indispensable path is **OpenAQ → producer →
+processor → PostgreSQL → dashboard**. Kafka supports reliable decoupling and
+replay; the API is useful for integrations. Airflow, MLflow, and the classifier
+are supporting coursework components, not prerequisites to fetch a measurement.
 
 ## Useful checks
 

@@ -16,11 +16,12 @@ def test_health_endpoint():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "HEALTHY"
+    assert data["model_status"] == "disabled_unvalidated_for_openaq"
     assert "uptime_seconds" in data
     assert "database_backend" in data
 
 
-def test_predict_endpoint_valid():
+def test_predict_endpoint_is_disabled_without_reviewed_openaq_labels():
     payload = {
         "sensor_id": "CAP_001",
         "timestamp": "2026-11-15T14:30:00Z",
@@ -36,19 +37,11 @@ def test_predict_endpoint_valid():
         "status": "active"
     }
     response = client.post("/predict", json=payload)
-    assert response.status_code == 200
-    data = response.json()
-    assert data["sensor_id"] == "CAP_001"
-    assert "prediction_label" in data
-    assert "prediction_status" in data
-    assert "anomaly_probability" in data
-    assert "latency_ms" in data
-    assert isinstance(data["is_anomaly"], bool)
-    assert data["model_training_source"] == "synthetic_generated_telemetry"
+    assert response.status_code == 503
+    assert "not validated for OpenAQ" in response.json()["detail"]
 
 
-def test_predict_endpoint_validation_error():
-    # Negative humidity should trigger Pydantic validation error (422)
+def test_predict_endpoint_remains_disabled_for_unvalidated_payload():
     bad_payload = {
         "sensor_id": "CAP_001",
         "timestamp": "2026-11-15T14:30:00Z",
@@ -63,7 +56,8 @@ def test_predict_endpoint_validation_error():
         }
     }
     response = client.post("/predict", json=bad_payload)
-    assert response.status_code == 422
+    assert response.status_code == 503
+    assert "not validated for OpenAQ" in response.json()["detail"]
 
 
 def test_get_anomalies_endpoint():
@@ -78,10 +72,63 @@ def test_get_measurements_endpoint():
     assert isinstance(response.json(), list)
 
 
+def test_measurements_endpoint_only_queries_configured_openaq_location(monkeypatch):
+    queried = {}
+
+    def get_measurements(sensor_id, limit):
+        queried.update(sensor_id=sensor_id, limit=limit)
+        return [{"sensor_id": sensor_id}]
+
+    monkeypatch.setattr(api_main.db, "get_recent_measurements", get_measurements)
+
+    response = client.get("/measurements?limit=7")
+
+    assert response.status_code == 200
+    assert queried == {"sensor_id": "OPENAQ_3847229", "limit": 7}
+    assert response.json() == [{"sensor_id": "OPENAQ_3847229"}]
+
+
+def test_measurements_endpoint_rejects_non_openaq_sensor():
+    response = client.get("/measurements?sensor_id=CAP_001")
+
+    assert response.status_code == 400
+    assert "Only configured OpenAQ sensor" in response.json()["detail"]
+
+
+def test_anomalies_endpoint_queries_only_configured_openaq_location(monkeypatch):
+    queried = {}
+
+    def get_anomalies(limit, sensor_id):
+        queried.update(sensor_id=sensor_id, limit=limit)
+        return []
+
+    monkeypatch.setattr(api_main.db, "get_anomalies", get_anomalies)
+
+    response = client.get("/anomalies?limit=8")
+
+    assert response.status_code == 200
+    assert queried == {"sensor_id": "OPENAQ_3847229", "limit": 8}
+
+
 def test_get_catalog_endpoint():
     response = client.get("/catalog")
     assert response.status_code == 200
     assert isinstance(response.json(), list)
+
+
+def test_catalog_endpoint_returns_only_openaq_lineage(monkeypatch):
+    queried = {}
+
+    def get_catalog_lineage(source_type):
+        queried["source_type"] = source_type
+        return []
+
+    monkeypatch.setattr(api_main.db, "get_catalog_lineage", get_catalog_lineage)
+
+    response = client.get("/catalog")
+
+    assert response.status_code == 200
+    assert queried == {"source_type": "OpenAQ API"}
 
 
 def test_get_metrics_endpoint():

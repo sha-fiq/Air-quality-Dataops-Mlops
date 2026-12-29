@@ -226,10 +226,22 @@ class PostgresEngine:
                 """)
                 return [dict(row) for row in cur.fetchall()]
 
-    def get_anomalies(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def get_anomalies(
+        self, limit: int = 50, sensor_id: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
         with self.get_conn() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute("SELECT * FROM anomalies ORDER BY timestamp DESC LIMIT %s;", (limit,))
+                if sensor_id:
+                    cur.execute(
+                        "SELECT * FROM anomalies WHERE sensor_id = %s "
+                        "ORDER BY timestamp DESC LIMIT %s;",
+                        (sensor_id, limit),
+                    )
+                else:
+                    cur.execute(
+                        "SELECT * FROM anomalies ORDER BY timestamp DESC LIMIT %s;",
+                        (limit,),
+                    )
                 rows = [dict(r) for r in cur.fetchall()]
                 for r in rows:
                     if isinstance(r.get("timestamp"), datetime):
@@ -250,10 +262,23 @@ class PostgresEngine:
                 """, (dataset, source, step, dest, now_utc, rows, comp))
             conn.commit()
 
-    def get_catalog_lineage(self) -> List[Dict[str, Any]]:
+    def get_catalog_lineage(
+        self, source_type: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
         with self.get_conn() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute("SELECT * FROM data_lineage_catalog ORDER BY freshness_timestamp DESC LIMIT 20;")
+                if source_type:
+                    cur.execute(
+                        "SELECT * FROM data_lineage_catalog "
+                        "WHERE source_type = %s "
+                        "ORDER BY freshness_timestamp DESC LIMIT 20;",
+                        (source_type,),
+                    )
+                else:
+                    cur.execute(
+                        "SELECT * FROM data_lineage_catalog "
+                        "ORDER BY freshness_timestamp DESC LIMIT 20;"
+                    )
                 rows = [dict(r) for r in cur.fetchall()]
                 for r in rows:
                     if isinstance(r.get("freshness_timestamp"), datetime):
@@ -287,14 +312,18 @@ class DatabaseManager:
     def get_sensors(self) -> List[Dict[str, Any]]:
         return self.engine.get_sensors()
 
-    def get_anomalies(self, limit: int = 50) -> List[Dict[str, Any]]:
-        return self.engine.get_anomalies(limit)
+    def get_anomalies(
+        self, limit: int = 50, sensor_id: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        return self.engine.get_anomalies(limit, sensor_id=sensor_id)
 
     def update_catalog_lineage(self, dataset: str, source: str, step: str, dest: str, rows: int, comp: float):
         self.engine.update_catalog_lineage(dataset, source, step, dest, rows, comp)
 
-    def get_catalog_lineage(self) -> List[Dict[str, Any]]:
-        return self.engine.get_catalog_lineage()
+    def get_catalog_lineage(
+        self, source_type: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        return self.engine.get_catalog_lineage(source_type=source_type)
 
 
 db = DatabaseManager()

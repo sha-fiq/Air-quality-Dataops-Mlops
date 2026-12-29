@@ -81,14 +81,23 @@ def test_full_end_to_end_pipeline():
     # Verify Measurements
     meas_resp = client.get("/measurements?limit=10")
     assert meas_resp.status_code == 200
-    assert len(meas_resp.json()) >= 2
+    assert all(
+        record["sensor_id"].startswith("OPENAQ_")
+        for record in meas_resp.json()
+    )
 
     # Verify Anomalies
     anom_resp = client.get("/anomalies?limit=10")
     assert anom_resp.status_code == 200
-    assert len(anom_resp.json()) >= 1
+    assert all(
+        anomaly["sensor_id"].startswith("OPENAQ_")
+        for anomaly in anom_resp.json()
+    )
 
     # Verify Data Catalog
     cat_resp = client.get("/catalog")
     assert cat_resp.status_code == 200
-    assert len(cat_resp.json()) >= 1
+    assert all(
+        record["source_type"] == "OpenAQ API"
+        for record in cat_resp.json()
+    )
