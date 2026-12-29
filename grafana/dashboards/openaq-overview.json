@@ -1,0 +1,483 @@
+{
+  "id": null,
+  "uid": "openaq-overview",
+  "title": "OpenAQ Air Quality Overview",
+  "description": "OpenAQ-only measurements, source freshness, rule alerts, and a clearly labeled offline synthetic ML benchmark. The 90-day default keeps historical observations visible when the station reports infrequently.",
+  "tags": [
+    "openaq",
+    "air-quality",
+    "dataops"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Latest observation age",
+      "description": "Age of the newest stored OpenAQ observation. Red means older than the configured one-hour freshness target.",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(timestamp))) / 3600.0 AS \"Age (hours)\" FROM air_quality_measurements WHERE source = 'openaq'",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "OpenAQ measurements in selected range",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Measurements\" FROM air_quality_measurements WHERE source = 'openaq' AND $__timeFilter(timestamp)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Particulate matter",
+      "description": "PM2.5 and PM10 in micrograms per cubic metre.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: μg/m³",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(timestamp, $__interval), AVG(pm2_5) AS \"PM2.5\", AVG(pm10) AS \"PM10\" FROM air_quality_measurements WHERE source = 'openaq' AND $__timeFilter(timestamp) GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Gaseous pollutants",
+      "description": "NO2 and O3 in micrograms per cubic metre, when reported by the station.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: μg/m³",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(timestamp, $__interval), AVG(no2) AS \"NO2\", AVG(o3) AS \"O3\" FROM air_quality_measurements WHERE source = 'openaq' AND $__timeFilter(timestamp) GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Temperature",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(timestamp, $__interval), AVG(temperature) AS \"Temperature\" FROM air_quality_measurements WHERE source = 'openaq' AND $__timeFilter(timestamp) GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Relative humidity",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(timestamp, $__interval), AVG(humidity) AS \"Relative humidity\" FROM air_quality_measurements WHERE source = 'openaq' AND $__timeFilter(timestamp) GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Rule alerts by severity",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 0,
+        "y": 20
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT severity, COUNT(*) AS alert_count FROM anomalies WHERE sensor_id IN (SELECT sensor_id FROM sensors WHERE station_type = 'openaq') AND $__timeFilter(timestamp) GROUP BY severity ORDER BY severity",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Average measurement completeness",
+      "description": "Mean percentage of the six supported fields that were present.",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 4,
+        "x": 8,
+        "y": 20
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT AVG(completeness_score) * 100 AS \"Completeness (%)\" FROM air_quality_measurements WHERE source = 'openaq' AND $__timeFilter(timestamp)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Recent rule alerts",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT timestamp AS \"Time\", anomaly_type, severity, value_observed, threshold, rule_triggered FROM anomalies WHERE sensor_id IN (SELECT sensor_id FROM sensors WHERE station_type = 'openaq') AND $__timeFilter(timestamp) ORDER BY timestamp DESC LIMIT 50",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Offline ML benchmark — synthetic labels, not OpenAQ validation",
+      "description": "Tracked benchmark snapshot from ml/models/metrics.json. The benchmark uses generated telemetry and threshold-derived labels; it does not justify predictions on real OpenAQ observations.",
+      "type": "text",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Two offline algorithms were compared\n\n| Algorithm | Accuracy | Precision | Recall | F1 | ROC-AUC |\n|:--|--:|--:|--:|--:|--:|\n| Random Forest | 0.9750 | 0.7500 | 1.0000 | 0.8571 | 1.0000 |\n| Gradient Boosting | 0.9750 | 0.7500 | 1.0000 | 0.8571 | 0.9865 |\n\nThese tracked benchmark scores come from **40 generated test records with generated/threshold-derived labels**. They are a software benchmark only. The classifier is disabled for OpenAQ until independently reviewed real-data labels are available."
+      }
+    }
+  ],
+  "links": [],
+  "liveNow": false
+}

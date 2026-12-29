@@ -1,0 +1,18 @@
+apiVersion: 1
+
+datasources:
+  - name: OpenAQ PostgreSQL
+    uid: airquality-postgres
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: grafana_reader
+    database: $GRAFANA_DATABASE_NAME
+    isDefault: true
+    editable: false
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    secureJsonData:
+      password: $GRAFANA_READER_PASSWORD

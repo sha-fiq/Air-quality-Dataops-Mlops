@@ -36,7 +36,9 @@ sink or job.
 ## Run the platform
 
 1. Copy `.env.example` to `.env`. Set your OpenAQ API key and a private Airflow
-   password in `.env`. Keep that file local; never commit or share the key.
+   password in `.env`. Set unique `GRAFANA_ADMIN_PASSWORD` and
+   `GRAFANA_READER_PASSWORD` values there too. Keep `.env` local; never commit
+   or share the OpenAQ key.
 2. Start the services:
 
    ```powershell
@@ -60,11 +62,19 @@ databases also receive the schema through PostgreSQL's initialization mount.
 | Service | URL |
 | --- | --- |
 | Streamlit dashboard | <http://localhost:8501> |
+| Grafana dashboards | <http://localhost:3000> |
 | FastAPI docs | <http://localhost:8000/docs> |
 | Source freshness | <http://localhost:8000/source-status> |
 | Airflow | <http://localhost:8080> |
 | MLflow | <http://localhost:5001> |
 | Kafka UI | <http://localhost:8085> |
+
+Grafana opens on the local machine only. Sign in with
+`GRAFANA_ADMIN_USERNAME` and `GRAFANA_ADMIN_PASSWORD` from `.env`. Its
+provisioned OpenAQ dashboard reads PostgreSQL through a separate read-only
+account; Grafana does not need the OpenAQ API key. The dashboard defaults to a
+90-day range so historical observations remain visible when the station reports
+infrequently; use `/source-status` to distinguish old history from current data.
 
 Within the Compose network, services use their Compose names (for example,
 `postgres:5432` and `kafka:29092`). From the host, Kafka is published at
@@ -135,6 +145,18 @@ on real station data. The `/predict` API is disabled and the dashboard does not
 offer synthetic inference. Real-data model evaluation and registry-backed
 serving can only be added after obtaining reviewed OpenAQ labels.
 
+The tracked offline benchmark in `ml/models/metrics.json` compares two
+algorithms on 40 generated test records:
+
+| Algorithm | Accuracy | Precision | Recall | F1 | ROC-AUC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Random Forest | 0.9750 | 0.7500 | 1.0000 | 0.8571 | 1.0000 |
+| Gradient Boosting | 0.9750 | 0.7500 | 1.0000 | 0.8571 | 0.9865 |
+
+These are synthetic benchmark results, **not OpenAQ model performance**. The
+Grafana dashboard labels them the same way and also shows live database
+measurements, source age, completeness, and rule alerts.
+
 ## Why the platform has these components
 
 | Component | Why it is used |
@@ -145,6 +167,7 @@ serving can only be added after obtaining reviewed OpenAQ labels.
 | PostgreSQL | Keeps durable measurements, provenance, alerts, and history for queries and charts. |
 | FastAPI | Provides stable health, freshness, measurements, and alert endpoints to other clients. |
 | Streamlit | Lets a person inspect the configured station, time series, missing fields, alerts, and stale status. |
+| Grafana | Provides provisioned time-series and operational panels using a read-only PostgreSQL account. |
 | Airflow | Runs scheduled freshness and data-quality checks. It does not poll or process every Kafka message. |
 | MLflow / classifier | Tracking infrastructure is retained for the MLOps project, but no classifier is trusted for OpenAQ until real reviewed labels exist. |
 | Docker Compose | Starts the services together with network addresses, dependencies, health checks, and persistent volumes. |

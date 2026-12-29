@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: OpenAQ dashboards
+    orgId: 1
+    folder: OpenAQ
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards
