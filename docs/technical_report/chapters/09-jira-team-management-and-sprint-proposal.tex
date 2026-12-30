@@ -1,0 +1,109 @@
+\chapter{Jira team management and sprint proposal}
+
+\section{Jira status and honest scope}
+
+Jira is the proposed source of truth for team planning: backlog, ownership,
+acceptance criteria, sprint commitments, blockers, review, and completion. This
+report does not have access to a connected Jira project and therefore does not
+claim that it created, edited, or verified any issue. Use the real Jira project
+key, sprint dates, and issue IDs from your team's board; the plan below is a
+practical proposal for a three-member team, not a record of completed historical
+sprints.
+
+\section{Suggested responsibilities for three members}
+\begin{tabularx}{\textwidth}{@{}p{22mm}p{42mm}X@{}}
+\toprule
+\textbf{Member} & \textbf{Suggested ownership} & \textbf{Example deliverables}\\
+\midrule
+Member 1 & Infrastructure and orchestration &
+Docker Compose, PostgreSQL/Airflow initialization, deployment runbook, Airflow
+DAG enablement, service readiness checks.\\
+Member 2 & Ingestion and data engineering &
+OpenAQ client/producer, Kafka flow, validation, persistence, data lineage,
+freshness/completeness checks.\\
+Member 3 & Interfaces, testing, and MLOps reporting &
+FastAPI and Streamlit/Grafana interfaces, test strategy, model benchmark
+interpretation, technical report and demonstration.\\
+\bottomrule
+\end{tabularx}
+
+These are proposed role boundaries, not claims about the current members'
+actual assignments. Team members should pair-review cross-cutting changes and
+rotate the demo/operator role.
+
+\section{Suggested sprint plan}
+\begin{longtable}{@{}p{15mm}p{40mm}p{94mm}@{}}
+\toprule
+\textbf{Sprint} & \textbf{Goal} & \textbf{Candidate Jira work and exit evidence}\\
+\midrule
+\endhead
+0 & Plan and establish baseline &
+Create Jira project/board, define issue workflow and Definition of Done, agree
+on OpenAQ-only scope and station, create repository/branch conventions, record
+baseline services and risks. Exit: prioritized backlog, owners, acceptance
+criteria, local setup verified.\\
+1 & Source and infrastructure &
+Stories for Docker/PostgreSQL/Airflow initialization, secret-safe configuration,
+OpenAQ client and source freshness. Exit: Compose config valid, valid OpenAQ
+response normalized in tests, credentials remain in local \code{.env}.\\
+2 & Streaming and persistence &
+Stories for Kafka producer/consumer, validation, missing-value handling,
+PostgreSQL upsert/idempotency, and rule alerts. Exit: representative OpenAQ
+message traverses to PostgreSQL; invalid source is rejected/quarantined;
+database tests pass.\\
+3 & Catalog and operator dashboards &
+Stories for scheduled freshness/catalog snapshots, Grafana datasource and
+read-only role, admin dashboard, Streamlit station dashboard. Exit: catalog
+snapshot and panel query verified with running services; freshness and catalog
+age are visibly separate.\\
+4 & Quality, ML clarity, and delivery &
+Stories for test coverage, report/demo walkthrough, benchmark limitations,
+defect fixes, and handover. Exit: review complete, smoke tests recorded, model
+claims accurately labeled as synthetic, deployment/stop procedure documented.\\
+\bottomrule
+\end{longtable}
+
+\section{Jira hierarchy, workflow, and working agreements}
+
+\begin{itemize}
+  \item Use an \textbf{Epic} for a delivery area (for example, ``OpenAQ live
+        ingestion'' or ``Operational monitoring''). Use \textbf{Stories} for
+        user-visible or pipeline outcomes, \textbf{Tasks} for technical work,
+        \textbf{Bugs} for reproducible defects, and \textbf{Spikes} for bounded
+        research.
+  \item Each story should include user/value statement, scope, dependencies,
+        acceptance criteria, test/evidence expectation, and a named owner.
+  \item Suggested workflow: \textbf{Backlog} $\rightarrow$ \textbf{Selected}
+        $\rightarrow$ \textbf{In Progress} $\rightarrow$ \textbf{In Review}
+        $\rightarrow$ \textbf{Done}; blockers should be explicitly marked and
+        linked to the issue they depend on.
+  \item Suggested cadence: one- or two-week sprints. Hold planning before each
+        sprint, brief daily coordination, review/demo with evidence, and a
+        retrospective with one or two actionable improvements.
+  \item Keep stories small enough to review within the sprint; use pull requests
+        and require a second team member for review of shared infrastructure,
+        schema, credentials, or data-source behavior.
+  \item Definition of Done: acceptance criteria met; focused tests pass;
+        integration/runtime limitations documented; secrets excluded; README or
+        operator instructions updated where needed; review complete; Jira issue
+        linked to the code change.
+\end{itemize}
+
+\section{Example Jira story}
+\textbf{Title:} Record a five-minute catalog snapshot for the configured OpenAQ
+station.
+
+\textbf{User value:} As a platform operator, I want scheduled row-count and
+completeness snapshots so that I can see whether the catalog workflow is
+running and compare it with source freshness.
+
+\textbf{Acceptance criteria:}
+\begin{enumerate}
+  \item The DAG filters data for the configured OpenAQ sensor identifier.
+  \item It records a lineage row with dataset, source, transformation,
+        destination, row count, and completeness.
+  \item A failed database operation fails the Airflow task visibly.
+  \item Unit tests cover station selection and lineage values.
+  \item The Grafana admin dashboard separates catalog refresh age from
+        observation age.
+\end{enumerate}

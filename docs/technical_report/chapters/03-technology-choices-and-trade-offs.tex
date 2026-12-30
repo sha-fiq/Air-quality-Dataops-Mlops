@@ -1,0 +1,69 @@
+\chapter{Technology choices and trade-offs}
+
+\begin{longtable}{@{}p{28mm}p{48mm}p{76mm}@{}}
+\toprule
+\textbf{Technology} & \textbf{Role} & \textbf{Why it is used / trade-off}\\
+\midrule
+\endhead
+OpenAQ v3 & External measurement source &
+Provides actual station observations and metadata. The platform must honor the
+station's update cadence; an API poll is not a new measurement.\\
+Python & Producer, worker, API, orchestration logic &
+One language keeps ingestion, validation, database access, and testing
+approachable for a small team and allows existing Python data/ML libraries to
+be reused.\\
+Kafka & Message buffer and decoupling layer &
+Separates polling from processing, absorbs short consumer outages, and supports
+replay by offset. It adds broker configuration and operational overhead, so a
+single-process demonstration could be simpler without it.\\
+PostgreSQL 16 & Durable relational store &
+Stores typed time-stamped measurements, sensor metadata, alerts, predictions,
+and catalog lineage. SQL supports both API reads and Grafana panels; it is not a
+high-scale time-series extension deployment.\\
+FastAPI & HTTP API &
+Provides typed request/response validation and interactive OpenAPI docs for
+clients. It is an integration interface, separate from the visual dashboards.\\
+Streamlit & Client-oriented web interface &
+Quickly presents current station status, charts, events, location, model
+readiness, and lineage to a human reader. It is a monitoring interface, not a
+multi-tenant customer portal.\\
+Grafana & Operational and analytical dashboards &
+Provisioned dashboards query PostgreSQL through a read-only role. It supports
+refreshing panels, time ranges, thresholds, and tabular inspection without
+exposing write credentials.\\
+Apache Airflow & Scheduled orchestration &
+Runs freshness/quality tasks and a five-minute catalog snapshot DAG with
+retries, task history, and logs. It does not process each Kafka event and does
+not replace the streaming worker.\\
+MLflow & Experiment tracking &
+Provides a place to track runs, metrics, parameters, and artifacts. Tracking a
+run does not validate a model; real-data labels and an explicit evaluation
+protocol are still required.\\
+Docker Compose & Local multi-service orchestration &
+Builds/runs the local stack with service DNS, dependency conditions, and
+persistent volumes. It is suited to development/demonstration, not a
+high-availability production scheduler.\\
+pytest & Automated verification &
+Tests individual behavior and integration boundaries so regressions can be
+detected before presenting or deploying the project.\\
+\bottomrule
+\end{longtable}
+
+\section{Why the platform has multiple interfaces}
+
+The interfaces serve different users and purposes:
+\begin{itemize}
+  \item \important{Streamlit client dashboard} is the easy station-facing
+        interface: latest values, their freshness, historical trend, rule
+        events, station map, and model status.
+  \item \important{Grafana Admin \& Pipeline Monitoring} is the operator view:
+        source-age and catalog-age signals, recent volume and completeness,
+        catalog snapshots, and alert tables.
+  \item \important{Grafana OpenAQ Air Quality Overview} is the trend and
+        benchmark view: historical pollutant charts and the labeled offline ML
+        comparison.
+  \item \important{FastAPI} is for applications and scripts that need structured
+        responses rather than rendered pages.
+  \item \important{Airflow and Kafka UI} are service/operator interfaces for
+        orchestration and message inspection, not public client dashboards.
+\end{itemize}

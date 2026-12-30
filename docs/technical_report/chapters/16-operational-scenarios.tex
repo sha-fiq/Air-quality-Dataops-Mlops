@@ -1,0 +1,91 @@
+\chapter{Operational scenarios and decision guide}
+
+\section{Scenario: dashboards show no data}
+
+Use an evidence-driven sequence instead of changing dashboard SQL first:
+
+\begin{enumerate}
+  \item Check \code{docker compose ps}; confirm the database, Kafka, producer,
+        processor, API, and relevant dashboard services are running and healthy.
+  \item Call \code{/health} and \code{/source-status}. A healthy API with an old
+        source timestamp points toward upstream freshness, not necessarily a
+        database outage.
+  \item Inspect producer and processor logs for authentication, source,
+        serialization, validation, and persistence errors.
+  \item Confirm the configured location ID and the existence of matching
+        sensor/measurement rows in PostgreSQL.
+  \item For Grafana, inspect the provisioned PostgreSQL data source, reader
+        account, dashboard variables, and panel query errors. Keep the
+        observation-age and catalog-age panels distinct.
+  \item For Streamlit, verify its service can reach the API/database using the
+        configured service name and port; refresh after confirming rows exist.
+\end{enumerate}
+
+Record the exact endpoint response, source timestamp, query result, and failing
+service log. A blank panel alone is not enough to identify the responsible
+layer.
+
+\section{Scenario: measurements are old}
+
+The configured producer polls once per minute by default. Polling is a request
+cadence, not a promise that a new sensor observation is published every minute.
+Inspect the source timestamp and compare it with the staleness threshold. If
+the source itself has not advanced, increasing the poll rate can increase
+requests without increasing measurement freshness. Report the value as stale
+and preserve its timestamp; do not relabel it as current.
+
+\section{Scenario: catalog dashboard remains empty}
+
+The catalog DAG summarizes measurements already in PostgreSQL; it is not an
+ingestion job. Check that the DAG is enabled, that its schedule has elapsed,
+that the Airflow scheduler imports it without errors, and that its task has a
+successful run. Then inspect the configured station identifier and whether
+measurements exist for it. A successful DAG with zero source rows is a
+meaningful result and should not be replaced by a fabricated row.
+
+\section{Scenario: a test fails}
+
+\begin{longtable}{@{}p{39mm}p{51mm}p{59mm}@{}}
+\toprule
+\textbf{Failure class} & \textbf{Likely scope} & \textbf{Next evidence}\\
+\midrule
+\endhead
+Unit assertion & A function's input/output behavior changed or the fixture no
+longer matches the contract. & Read the failing assertion and compare actual
+output with expected behavior; do not skip the test to make the suite green.\\
+Database connection & Integration environment or connection configuration. &
+Check database readiness, \code{DATABASE_URL}, schema migration, and the
+test's documented fixture requirements.\\
+Dashboard JSON/query & Dashboard structure, query text, or expected panel
+configuration. & Parse the JSON, identify the affected panel, then validate its
+query against the actual schema.\\
+Container startup & Configuration, image build, health check, or dependency
+ordering. & Run \code{docker compose config --quiet}; inspect the first
+container that exits and its complete startup log.\\
+OpenAQ request & Credential, network, rate limit, location, or upstream
+availability. & Verify key presence without printing it; record HTTP status,
+request time, and location ID.\\
+\bottomrule
+\end{longtable}
+
+\section{Scenario: safe incident handover}
+
+For each incident, capture a sanitized timeline with UTC timestamps, affected
+service, symptom, source observation time, relevant non-secret logs, tests or
+queries run, mitigation, and follow-up Jira issue. Exclude API keys, cookies,
+passwords, database URLs containing credentials, and personal data. Assign one
+person to investigate and another to review changes to shared data or
+infrastructure paths.
+
+\section{Recovery checklist}
+
+\begin{enumerate}
+  \item Correct the underlying configuration, dependency, or code fault.
+  \item Restore the affected service without deleting persistent volumes.
+  \item Verify the API and service health endpoints.
+  \item Verify new or recovered observations in PostgreSQL using their source
+        timestamps.
+  \item Verify catalog task status and Grafana panels separately.
+  \item Record remaining gaps and ownership in Jira; close the incident only
+        after the acceptance evidence is attached.
+\end{enumerate}
