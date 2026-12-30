@@ -99,3 +99,32 @@ def test_dashboard_shows_history_without_an_unresolved_station_variable():
     for panel in dashboard["panels"]:
         for target in panel.get("targets", []):
             assert "${sensor_id" not in target.get("rawSql", "")
+
+
+def test_admin_dashboard_monitors_catalog_and_openaq_only():
+    project_root = Path(__file__).resolve().parents[1]
+    dashboard = json.loads(
+        (
+            project_root
+            / "grafana"
+            / "dashboards"
+            / "openaq-admin-overview.json"
+        ).read_text(encoding="utf-8")
+    )
+
+    assert dashboard["uid"] == "openaq-admin"
+    assert dashboard["time"]["from"] == "now-24h"
+    assert len(dashboard["panels"]) == 9
+    panel_queries = [
+        target["rawSql"]
+        for panel in dashboard["panels"]
+        for target in panel.get("targets", [])
+    ]
+    assert any("openaq_realtime_catalog" in query for query in panel_queries)
+    assert any("MAX(timestamp)" in query for query in panel_queries)
+    assert all(
+        "source = 'openaq'" in query
+        or "station_type = 'openaq'" in query
+        or "openaq_realtime_catalog" in query
+        for query in panel_queries
+    )

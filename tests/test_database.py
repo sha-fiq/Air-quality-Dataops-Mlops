@@ -190,3 +190,34 @@ def test_catalog_lineage(test_db):
     catalog = test_db.get_catalog_lineage(source_type="unit_test")
     assert len(catalog) >= 1
     assert catalog[0]["dataset_name"] == "test_batch"
+
+
+def test_openaq_catalog_metrics(test_db):
+    base_payload = {
+        "sensor_id": "OPENAQ_TEST_DB",
+        "location": {"lat": 34.0, "lon": -6.0},
+        "measurements": {
+            "pm2_5": 12.5,
+            "pm10": None,
+            "no2": 24.0,
+            "o3": None,
+            "temperature": None,
+            "humidity": None,
+        },
+        "status": "active",
+        "source": "openaq",
+        "source_location_name": "OpenAQ test station",
+    }
+    test_db.save_measurement(
+        {**base_payload, "timestamp": "2026-12-29T17:00:00Z"},
+        completeness_score=2 / 6,
+    )
+    test_db.save_measurement(
+        {**base_payload, "timestamp": "2026-12-29T18:00:00Z"},
+        completeness_score=4 / 6,
+    )
+
+    metrics = test_db.engine.get_openaq_catalog_metrics("OPENAQ_TEST_DB")
+
+    assert metrics["row_count"] == 2
+    assert metrics["completeness_pct"] == pytest.approx(50.0)
