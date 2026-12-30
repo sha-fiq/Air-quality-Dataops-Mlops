@@ -1,196 +1,318 @@
-# Air Quality DataOps/MLOps
+# Air Quality DataOps & MLOps Platform
 
-An OpenAQ-only air-quality data platform that polls a configured station,
-processes its measurements through Kafka, persists observations and rule
-alerts in PostgreSQL, and presents the results through an API and dashboard.
-The runtime producer accepts only OpenAQ, the worker quarantines non-OpenAQ
-records, and the API/dashboard expose only the configured OpenAQ station.
+An OpenAQ-only air-quality platform that collects observations from a configured
+OpenAQ station, processes them through Kafka, stores them in PostgreSQL, and
+provides dashboards and APIs for monitoring the data.
 
-> **Freshness:** Polling OpenAQ every 60 seconds does not make the station
-> measure or upload data every 60 seconds. Each observation keeps its source
-> timestamp, and older observations are retained but clearly marked stale.
-> Check `/source-status` before describing readings as current.
+> **Important about freshness:** The producer polls OpenAQ every 60 seconds by
+> default, but the station does not necessarily publish new measurements that
+> often. The source timestamp is preserved. A successful poll or catalog refresh
+> does not mean the latest station measurement is recent.
 
-## Architecture
+## Project location
+
+- **GitHub repository:** [sha-fiq/air-quality-dataops-mlops](https://github.com/sha-fiq/air-quality-dataops-mlops)
+- **Default branch:** `main` (GitHub uses `main`, not `master`)
+- **Project root:** the `air-quality-dataops-mlops/` directory, which contains
+  `docker-compose.yml`, `README.md`, and the application folders.
+- **Current local workspace path:** `D:\ML-DataOps\Project-DataOps-MLOps\air-quality-dataops-mlops`
+
+## Clone the project
+
+In PowerShell, clone the default branch and enter the project root:
+
+```powershell
+git clone --branch main https://github.com/sha-fiq/air-quality-dataops-mlops.git
+Set-Location air-quality-dataops-mlops
+```
+
+If you already cloned the project, update your local `main` branch:
+
+```powershell
+git switch main
+git pull origin main
+```
+
+Feature branches may contain changes that have not yet been merged into `main`.
+
+## Prerequisites
+
+- Git
+- Docker Desktop with the Docker Compose plugin, running Linux containers
+- An OpenAQ API key for the configured OpenAQ v3 endpoint
+
+Python is not required to start the Docker Compose platform. It is required to
+run project tests directly on the host.
+
+## Configure credentials
+
+Create a local environment file from the example:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Set `OPENAQ_API_KEY` to your own key. Replace the example Airflow, Grafana
+administrator, and Grafana read-only database passwords with private values.
+The default OpenAQ location is `3847229`; change `OPENAQ_LOCATION_ID` if you
+intend to monitor another supported location.
+
+The `.env` file contains secrets and must remain local. Do not commit it, paste
+it into source code, or share it. `.env.example` contains placeholders only.
+
+Relevant settings:
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `OPENAQ_API_KEY` | Authenticates OpenAQ requests | Set this yourself |
+| `OPENAQ_LOCATION_ID` | OpenAQ location to monitor | `3847229` |
+| `OPENAQ_POLL_INTERVAL_SECONDS` | Producer polling interval | `60` |
+| `OPENAQ_MAX_STALENESS_HOURS` | Age after which readings are marked stale | `1` |
+| `OPENAQ_BACKFILL_DAYS` | History range for the optional backfill command | `90` |
+| `AIRFLOW_ADMIN_PASSWORD` | Airflow UI login password | Replace example |
+| `GRAFANA_ADMIN_PASSWORD` | Grafana administrator password | Replace example |
+| `GRAFANA_READER_PASSWORD` | Password for Grafana's read-only PostgreSQL role | Replace example |
+
+## Start and check the platform
+
+From the project root, build and start the services:
+
+```powershell
+docker compose up --build -d
+```
+
+Check service state and the API's source status:
+
+```powershell
+docker compose ps
+Invoke-RestMethod http://localhost:8000/health
+Invoke-RestMethod http://localhost:8000/source-status
+```
+
+To inspect logs:
+
+```powershell
+docker compose logs --tail=100 kafka-producer stream-processor api dashboard grafana airflow-scheduler
+```
+
+Compose runs the database migration before dependent services start. The
+PostgreSQL database and Grafana data use persistent Docker volumes.
+
+## Interfaces
+
+| Interface | Address | What it is for |
+| --- | --- | --- |
+| Streamlit client dashboard | <http://localhost:8501> | Station readings, freshness, trends, alerts, location, and data lineage |
+| Grafana dashboards | <http://localhost:3000> | Admin monitoring and historical air-quality views |
+| FastAPI documentation | <http://localhost:8000/docs> | Explore API endpoints interactively |
+| API source status | <http://localhost:8000/source-status> | Check the configured station's latest measurement and freshness |
+| Airflow | <http://localhost:8080> | Enable DAGs, view task status, and inspect execution logs |
+| MLflow | <http://localhost:5001> | View recorded ML experiment runs and metrics |
+| Kafka UI | <http://localhost:8085> | Inspect Kafka topics and messages |
+
+### Streamlit client dashboard
+
+The client dashboard refreshes every 60 seconds and focuses on the configured
+station. Its tabs show:
+
+- **Time series:** available pollutant and weather trends.
+- **Detected anomalies:** explainable rule alerts and their thresholds.
+- **OpenAQ location:** registered station and map.
+- **Model status:** explains why real OpenAQ inference is disabled.
+- **DataOps lineage:** catalog and processing metadata.
+
+Missing values are shown as unavailable, not as invented zeros. The dashboard
+displays only OpenAQ data.
+
+### Grafana dashboards
+
+Grafana uses a provisioned PostgreSQL read-only account. It does not need the
+OpenAQ API key. Its default home page is **OpenAQ Admin & Pipeline Monitoring**:
+
+- **Admin & Pipeline Monitoring:** source observation age, catalog refresh age,
+  24-hour measurement count and completeness, pollutant observations, catalog
+  snapshots, and recent rule alerts.
+- **OpenAQ Air Quality Overview:** historical pollutant trends, measurement
+  volume, source age, completeness, alerts, and an offline ML benchmark near the
+  bottom of the page.
+
+The admin dashboard's catalog refresh age measures when Airflow last recorded a
+catalog snapshot. It is separate from the OpenAQ observation age, which measures
+the age of the station's latest reported measurement.
+
+## Data flow and components
 
 ```mermaid
 flowchart LR
-    OpenAQ["OpenAQ v3"] --> Producer["Python producer"]
+    OpenAQ["OpenAQ v3"] --> Producer["Python polling producer"]
     Producer --> Raw["Kafka: raw_data"]
-    Raw --> Worker["Python Kafka worker"]
+    Raw --> Worker["Python stream processor"]
     Worker --> DB[("PostgreSQL")]
     Worker --> Processed["Kafka: processed_data"]
     Worker --> Alerts["Kafka: anomalies"]
     Worker --> Invalid["Kafka: invalid_data"]
     DB --> API["FastAPI"]
-    DB --> Dashboard["Streamlit dashboard"]
-    Airflow["Airflow: freshness and quality workflows"] -.-> DB
-    MLflow["MLflow: experiment tracking"] -.-> Airflow
+    DB --> Streamlit["Streamlit client dashboard"]
+    DB --> Grafana["Grafana dashboards"]
+    Airflow["Airflow scheduled workflows"] -.-> DB
+    MLflow["MLflow experiment tracking"] -.-> Airflow
 ```
 
-The Compose deployment uses a Python Kafka consumer/worker for the live
-processing path. `processing/spark_streaming.py` includes an optional Spark
-DataFrame parsing helper, but Compose does not run a Spark Structured Streaming
-sink or job.
+1. The OpenAQ client polls the configured location, normalizes supported units,
+   and publishes changed readings.
+2. Kafka buffers source messages between collection and processing.
+3. The Python worker validates messages, preserves unavailable values as SQL
+   `NULL`, applies rule-based anomaly checks, and writes results to PostgreSQL.
+4. PostgreSQL stores readings, sensor metadata, alerts, and data lineage for the
+   API and dashboards.
 
-## Run the platform
-
-1. Copy `.env.example` to `.env`. Set your OpenAQ API key and a private Airflow
-   password in `.env`. Set unique `GRAFANA_ADMIN_PASSWORD` and
-   `GRAFANA_READER_PASSWORD` values there too. Keep `.env` local; never commit
-   or share the OpenAQ key.
-2. Start the services:
-
-   ```powershell
-   docker compose up --build -d
-   ```
-
-3. Check service health and source freshness:
-
-   ```powershell
-   docker compose ps
-   Invoke-RestMethod http://localhost:8000/health
-   Invoke-RestMethod http://localhost:8000/source-status
-   ```
-
-For an existing PostgreSQL volume, Compose runs the idempotent
-`database.migrate` job before the API and stream processor start. Fresh
-databases also receive the schema through PostgreSQL's initialization mount.
-
-### Service URLs
-
-| Service | URL |
-| --- | --- |
-| Streamlit dashboard | <http://localhost:8501> |
-| Grafana dashboards | <http://localhost:3000> |
-| FastAPI docs | <http://localhost:8000/docs> |
-| Source freshness | <http://localhost:8000/source-status> |
-| Airflow | <http://localhost:8080> |
-| MLflow | <http://localhost:5001> |
-| Kafka UI | <http://localhost:8085> |
-
-Grafana opens on the local machine only. Sign in with
-`GRAFANA_ADMIN_USERNAME` and `GRAFANA_ADMIN_PASSWORD` from `.env`. Its
-provisioned OpenAQ dashboard reads PostgreSQL through a separate read-only
-account; Grafana does not need the OpenAQ API key. The dashboard defaults to a
-90-day range so historical observations remain visible when the station reports
-infrequently; use `/source-status` to distinguish old history from current data.
-
-Within the Compose network, services use their Compose names (for example,
-`postgres:5432` and `kafka:29092`). From the host, Kafka is published at
-`localhost:9092`.
+The Compose runtime uses the Python Kafka worker. The project includes an
+optional Spark parsing helper, but Compose does not run a Spark Structured
+Streaming job or sink.
 
 ## OpenAQ data and history
 
-OpenAQ location `3847229` is the default source. The producer polls its
-`/v3/locations/{id}/latest` endpoint every 60 seconds by default and publishes
-changed snapshots to `raw_data`. OpenAQ may return the same measurement on
-successive polls, or measurements whose timestamps are already old. Polling
-cannot make the station produce data more often.
-The Streamlit dashboard refreshes its view every 60 seconds. See the
-[OpenAQ Latest documentation](https://docs.openaq.org/resources/latest) for
-the meaning and limitations of “latest”.
+The live producer polls OpenAQ's `/v3/locations/{id}/latest` endpoint. OpenAQ can
+return an unchanged reading on multiple polls, or a reading whose timestamp is
+already old. Polling frequency is **not** the station's measurement frequency.
+Use `/source-status` or the Grafana observation-age panel before calling data
+"current."
 
-To publish recent station history once:
+To load recent station history, first start the platform, then run:
 
 ```powershell
 docker compose --profile backfill run --rm openaq-backfill
 ```
 
-`OPENAQ_BACKFILL_DAYS` defaults to 90. The backfill pages through supported
-sensors using `datetime_from` and `datetime_to`, groups values with matching
-timestamps, and marks records as historical. Live polling remains a separate
-producer process.
+The backfill defaults to 90 days. Historical values are retained for charts and
+are marked as historical; they are not live measurements.
 
-History/backfill is also fetched only from OpenAQ. It is retained so the
-dashboard can show station trends, but historical records are labeled
-`historical` and must not be presented as live readings. The latest timestamp
-is used for the separate fresh/stale indicator.
+Only values reported by OpenAQ are stored. A station may report only some of the
+supported fields, so completeness can be below 100%. Rule-based alerts are
+transparent threshold events; they are not certified AQI readings or medical
+advice.
 
-Only reported values are stored. Unavailable pollutants remain SQL `NULL`,
-not fabricated zeros. The configured station has provided PM2.5, temperature,
-and humidity in the verified data; PM10, NO2, and O3 may be unavailable.
-Completeness is calculated against the six modeled fields, so a valid partial
-reading can have a low completeness score.
+## Airflow workflows
 
-## Processing and delivery behavior
+Airflow DAGs are paused when created. Open <http://localhost:8080>, sign in with
+the values in `.env`, and enable a DAG from the Airflow UI.
 
-- The worker validates and cleans each Kafka record, stores the measurement
-  and rule alerts in PostgreSQL, then publishes results to `processed_data`
-  and `anomalies`. Records that are not from the configured OpenAQ sensor are
-  quarantined to `invalid_data`.
-- Kafka offsets are committed only after database persistence and required
-  output delivery succeed. Database upserts and anomaly checks make replay
-  idempotent. The overall Kafka/PostgreSQL workflow is at-least-once, not a
-  cross-system exactly-once transaction.
-- `/source-status` reports whether the latest observation is fresh or older
-  than `OPENAQ_MAX_STALENESS_HOURS` (1 hour by default). API service health
-  and source freshness are separate signals.
-- Rule alerts are transparent threshold events, not certified AQI or medical
-  advice. They run only for pollutant values that are present.
+- **`openaq_realtime_data_catalog`:** runs every five minutes. It summarizes
+  persisted OpenAQ row counts and average completeness in `data_lineage_catalog`.
+  It reads PostgreSQL and does not poll OpenAQ or duplicate Kafka ingestion.
+- **`air_quality_monitoring_pipeline`:** performs freshness and quality checks.
+  Supervised training and model promotion are intentionally disabled until
+  reviewed OpenAQ anomaly labels are available.
+- **`air_quality_historical_backfill`:** the legacy DAG is disabled for
+  ingestion. Use the Compose backfill command above instead.
 
-## Airflow and model limitations
+List DAGs and check for parsing errors:
 
-Airflow uses `LocalExecutor` and a dedicated PostgreSQL metadata database. The
-`air_quality_monitoring_pipeline` DAG checks data freshness and records
-completeness/lineage for the configured OpenAQ station. Supervised training
-and promotion are disabled because the project does not have independently
-verified OpenAQ labels. Historical OpenAQ data is fetched by the separate
-Compose backfill command above; the legacy Airflow-generated backfill workflow
-is disabled.
+```powershell
+docker compose exec airflow-scheduler airflow dags list
+docker compose exec airflow-scheduler airflow dags list-import-errors
+```
 
-The current classifier uses generated telemetry and threshold-derived labels.
-It demonstrates feature engineering, but its metrics do not establish accuracy
-on real station data. The `/predict` API is disabled and the dashboard does not
-offer synthetic inference. Real-data model evaluation and registry-backed
-serving can only be added after obtaining reviewed OpenAQ labels.
+## ML performance and limitations
 
-The tracked offline benchmark in `ml/models/metrics.json` compares two
-algorithms on 40 generated test records:
+The bundled classifier was evaluated using **generated telemetry and
+threshold-derived labels**, not real OpenAQ labels. The benchmark currently
+shown in Grafana uses 40 generated test records:
 
 | Algorithm | Accuracy | Precision | Recall | F1 | ROC-AUC |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Random Forest | 0.9750 | 0.7500 | 1.0000 | 0.8571 | 1.0000 |
 | Gradient Boosting | 0.9750 | 0.7500 | 1.0000 | 0.8571 | 0.9865 |
 
-These are synthetic benchmark results, **not OpenAQ model performance**. The
-Grafana dashboard labels them the same way and also shows live database
-measurements, source age, completeness, and rule alerts.
+These numbers are a software benchmark only; they do **not** show how accurately
+the model predicts real-world air quality. The ML table is shown in the
+**OpenAQ Air Quality Overview** Grafana dashboard. The Admin dashboard is for
+operational monitoring, not model performance. The Grafana benchmark is a
+static snapshot; retraining or changing `ml/models/metrics.json` does not
+automatically update the dashboard table.
 
-## Why the platform has these components
+The `/predict` endpoint does not serve predictions for OpenAQ because the model
+has not been validated against reviewed real-data labels. MLflow provides
+experiment tracking, but a tracked experiment is not proof of real-world model
+quality.
 
-| Component | Why it is used |
-| --- | --- |
-| OpenAQ client / producer | Authenticates, polls the configured station, normalizes units, tracks timestamps, and sends only changed observations. |
-| Kafka | Buffers and decouples source polling from processing; a consumer can resume after a temporary processing outage. |
-| Python stream processor | Validates records, preserves missing readings as `NULL`, runs explainable threshold checks, and routes invalid messages separately. |
-| PostgreSQL | Keeps durable measurements, provenance, alerts, and history for queries and charts. |
-| FastAPI | Provides stable health, freshness, measurements, and alert endpoints to other clients. |
-| Streamlit | Lets a person inspect the configured station, time series, missing fields, alerts, and stale status. |
-| Grafana | Provides provisioned time-series and operational panels using a read-only PostgreSQL account. |
-| Airflow | Runs scheduled freshness and data-quality checks. It does not poll or process every Kafka message. |
-| MLflow / classifier | Tracking infrastructure is retained for the MLOps project, but no classifier is trusted for OpenAQ until real reviewed labels exist. |
-| Docker Compose | Starts the services together with network addresses, dependencies, health checks, and persistent volumes. |
+## Tests
 
-For a minimal OpenAQ display, the indispensable path is **OpenAQ → producer →
-processor → PostgreSQL → dashboard**. Kafka supports reliable decoupling and
-replay; the API is useful for integrations. Airflow, MLflow, and the classifier
-are supporting coursework components, not prerequisites to fetch a measurement.
+Tests are automated checks that compare program behavior with expected
+behavior. They help catch regressions—for example, a DAG using the wrong
+station, a catalog query counting non-OpenAQ records, or invalid dashboard
+JSON—before changes are deployed.
 
-## Useful checks
+From the project root, run the focused catalog and dashboard tests:
 
 ```powershell
-docker compose logs --tail=100 stream-processor kafka-producer
-docker compose exec airflow-scheduler airflow dags list
-docker compose exec airflow-scheduler airflow dags list-import-errors
+python -m pytest tests/test_openaq_realtime_catalog.py tests/test_grafana_reader.py
 ```
 
-Run tests from the project root with the project environment activated:
+These include a fast catalog unit test using a fake database and a dashboard
+JSON/query check. Database integration tests require a reachable PostgreSQL
+instance configured through `DATABASE_URL`:
+
+```powershell
+python -m pytest tests/test_database.py
+```
+
+Run the broader suite with the project services available:
 
 ```powershell
 python -m pytest tests
 ```
 
-For the full implementation walkthrough, operational runbook, presentation
-script, and likely defense questions, see the
-[Project Deep Dive Guide](docs/AIR_QUALITY_PROJECT_DEEP_DIVE_GUIDE.pdf).
+## Stop the platform
+
+Stop containers while keeping PostgreSQL, Kafka, and Grafana data:
+
+```powershell
+docker compose down
+```
+
+Start them again with `docker compose up -d`. The command below also removes
+persistent volumes and **deletes the stored project data**; only use it when
+you intentionally want a clean reset:
+
+```powershell
+docker compose down -v
+```
+
+## Project structure
+
+```text
+air-quality-dataops-mlops/
+├── airflow/       # Airflow DAGs and plugins
+├── api/           # FastAPI application
+├── catalog/       # Catalog-related project files
+├── dashboard/     # Streamlit client dashboard
+├── database/      # PostgreSQL schema, access, and migrations
+├── grafana/       # Provisioned Grafana dashboards and configuration
+├── ingestion/     # OpenAQ client, Kafka producer, and history backfill
+├── ml/            # Training, preprocessing, prediction, and model artifacts
+├── processing/    # Validation, anomaly rules, and Kafka worker
+├── tests/         # Unit and integration tests
+├── docker/        # Container build definitions
+├── .env.example   # Environment-variable template
+├── requirements.txt
+├── docker-compose.yml
+└── README.md
+```
+
+## Security and data notes
+
+- Keep `.env` local. Never commit API keys or private passwords.
+- Grafana connects to PostgreSQL with a read-only account.
+- Kafka/PostgreSQL processing is at-least-once, not a cross-system
+  exactly-once transaction.
+- Historical OpenAQ records remain historical even when shown on a chart.
+- Polling health, catalog refresh health, and source measurement freshness are
+  distinct signals.
+
+For the editable technical report covering architecture, technology choices,
+operations, screenshots/layout illustrations, tests, and a proposed Jira sprint
+plan, see [AIR_QUALITY_TECHNICAL_REPORT.tex](docs/AIR_QUALITY_TECHNICAL_REPORT.tex).
+For the existing implementation walkthrough and presentation guide, see
+[AIR_QUALITY_PROJECT_DEEP_DIVE_GUIDE.pdf](docs/AIR_QUALITY_PROJECT_DEEP_DIVE_GUIDE.pdf).

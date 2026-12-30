@@ -262,6 +262,29 @@ class PostgresEngine:
                 """, (dataset, source, step, dest, now_utc, rows, comp))
             conn.commit()
 
+    def get_openaq_catalog_metrics(self, sensor_id: str) -> Dict[str, Any]:
+        with self.get_conn() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT COUNT(*) AS row_count,
+                           COALESCE(AVG(completeness_score) * 100.0, 0.0)
+                               AS completeness_pct
+                    FROM air_quality_measurements
+                    WHERE source = 'openaq' AND sensor_id = %s;
+                    """,
+                    (sensor_id,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    raise RuntimeError(
+                        "OpenAQ catalog metrics query returned no aggregate row."
+                    )
+                return {
+                    "row_count": int(row["row_count"]),
+                    "completeness_pct": float(row["completeness_pct"]),
+                }
+
     def get_catalog_lineage(
         self, source_type: Optional[str] = None
     ) -> List[Dict[str, Any]]:
@@ -319,6 +342,9 @@ class DatabaseManager:
 
     def update_catalog_lineage(self, dataset: str, source: str, step: str, dest: str, rows: int, comp: float):
         self.engine.update_catalog_lineage(dataset, source, step, dest, rows, comp)
+
+    def get_openaq_catalog_metrics(self, sensor_id: str) -> Dict[str, Any]:
+        return self.engine.get_openaq_catalog_metrics(sensor_id)
 
     def get_catalog_lineage(
         self, source_type: Optional[str] = None

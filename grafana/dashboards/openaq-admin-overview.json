@@ -1,0 +1,473 @@
+{
+  "id": null,
+  "uid": "openaq-admin",
+  "title": "OpenAQ Admin & Pipeline Monitoring",
+  "description": "Operational overview of OpenAQ source freshness, persisted measurements, data quality, catalog refreshes, and rule alerts. A successful catalog refresh does not mean the source station has published a new reading.",
+  "tags": [
+    "openaq",
+    "admin",
+    "monitoring",
+    "dataops"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Latest OpenAQ observation age",
+      "description": "Source timestamp age; red means older than the one-hour freshness target.",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(timestamp))) / 3600.0 AS \"Age (hours)\" FROM air_quality_measurements WHERE source = 'openaq'",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Catalog refresh age",
+      "description": "Red means the five-minute catalog DAG has not recorded a recent successful snapshot.",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - MAX(created_at))) / 60.0 AS \"Age (minutes)\" FROM data_lineage_catalog WHERE dataset_name = 'openaq_realtime_catalog'",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "OpenAQ measurements (24h)",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Measurements\" FROM air_quality_measurements WHERE source = 'openaq' AND timestamp >= CURRENT_TIMESTAMP - INTERVAL '24 hours'",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Average completeness (24h)",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 16,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT AVG(completeness_score) * 100 AS \"Completeness (%)\" FROM air_quality_measurements WHERE source = 'openaq' AND timestamp >= CURRENT_TIMESTAMP - INTERVAL '24 hours'",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "OpenAQ rule alerts (24h)",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Alerts\" FROM anomalies a JOIN sensors s ON s.sensor_id = a.sensor_id WHERE s.station_type = 'openaq' AND a.timestamp >= CURRENT_TIMESTAMP - INTERVAL '24 hours'",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "OpenAQ observations",
+      "description": "Values are source observations, not the polling interval.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: μg/m³",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(timestamp, $__interval), AVG(pm2_5) AS \"PM2.5\", AVG(pm10) AS \"PM10\" FROM air_quality_measurements WHERE source = 'openaq' AND $__timeFilter(timestamp) GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Catalog completeness snapshots",
+      "description": "Each point is a successful five-minute catalog refresh. The separate observation-age panel reports source freshness.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(created_at, $__interval), AVG(completeness_pct) AS \"Completeness (%)\" FROM data_lineage_catalog WHERE dataset_name = 'openaq_realtime_catalog' AND $__timeFilter(created_at) GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Latest catalog runs",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT created_at AS \"Catalog time\", row_count AS \"OpenAQ rows\", completeness_pct AS \"Completeness (%)\", source_type AS \"Source\", transformation_step AS \"Step\", destination_table AS \"Destination\" FROM data_lineage_catalog WHERE dataset_name = 'openaq_realtime_catalog' ORDER BY created_at DESC LIMIT 20",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Recent OpenAQ rule alerts",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airquality-postgres"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "airquality-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT a.timestamp AS \"Time\", a.anomaly_type AS \"Alert\", a.severity AS \"Severity\", a.value_observed AS \"Value\", a.threshold AS \"Threshold\", a.is_resolved AS \"Resolved\" FROM anomalies a JOIN sensors s ON s.sensor_id = a.sensor_id WHERE s.station_type = 'openaq' AND $__timeFilter(a.timestamp) ORDER BY a.timestamp DESC LIMIT 50",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "links": [],
+  "liveNow": false
+}
