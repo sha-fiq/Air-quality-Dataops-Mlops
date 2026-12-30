@@ -1,0 +1,49 @@
+\chapter*{Document control}
+\addcontentsline{toc}{chapter}{Document control}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Item} & \textbf{Value}\\
+\midrule
+Purpose & Explain how the project is built, why the selected technologies are used,
+how to run and monitor the platform, and how a three-person team can manage work
+in Jira.\\
+Audience & Project team, instructors, reviewers, and operators preparing a
+demonstration or handover.\\
+Evidence convention & Architecture and behavior descriptions reflect repository
+configuration. Dashboard figures in this source are generated layout
+illustrations based on the checked-in dashboard definitions; they are not
+photographs of a running browser session. The screenshot appendix contains
+placeholders until genuine captures are added manually.\\
+Jira status & The report proposes a Jira organization and sprint plan. It does
+not claim that Jira issues or sprint records were created or updated.\\
+Validation note & Focused catalog/dashboard unit tests passed in the working
+environment. PostgreSQL integration and live container verification require
+the services to be running.\\
+\bottomrule
+\end{tabularx}
+
+\chapter*{Executive summary}
+\addcontentsline{toc}{chapter}{Executive summary}
+
+This project collects air-quality observations from one configured OpenAQ v3
+location and presents them for operational and client-facing inspection. A
+Python producer polls the OpenAQ latest-measurements endpoint, publishes changed
+snapshots to Kafka, and a Python consumer validates, cleans, and persists the
+measurements and explainable rule alerts in PostgreSQL. FastAPI exposes data and
+service-status endpoints. Streamlit provides a station-oriented interface;
+Grafana provides an admin/operations dashboard and a historical overview.
+Airflow runs scheduled quality/catalog tasks, and MLflow is retained for
+experiment tracking.
+
+The word \emph{real-time} describes the continuously running collection and
+processing path, not the rate at which the station publishes new readings. The
+producer's default polling interval is 60 seconds; OpenAQ may return an older or
+unchanged observation. The original measurement timestamp is preserved and
+freshness is reported separately.
+
+The machine-learning models were trained and evaluated on generated telemetry
+with threshold-derived labels. Their benchmark is displayed as an offline
+software comparison only. The project does not claim validated predictive
+performance on OpenAQ data, and real-data inference remains disabled pending
+independently reviewed labels.

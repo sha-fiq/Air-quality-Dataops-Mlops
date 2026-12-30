@@ -1,0 +1,108 @@
+\chapter{Implementation deep dive}
+
+\section{From an external observation to a dashboard}
+
+The platform's main value is not any single container; it is the chain of
+responsibility that turns an external observation into a traceable, queryable
+record. The boundaries are intentionally visible:
+
+\begin{enumerate}
+  \item \textbf{Acquisition:} the producer calls the OpenAQ v3 latest endpoint
+        for the configured location. The API key belongs in runtime
+        configuration, never in a source file or screenshot.
+  \item \textbf{Normalization:} source fields are mapped into the project's
+        supported measurement representation. The source timestamp and
+        measurement identity must remain available so that a later consumer can
+        explain where and when the value originated.
+  \item \textbf{Buffering:} the producer publishes to Kafka's \code{raw_data}
+        topic. Kafka decouples source polling from database work and gives the
+        worker a retryable event stream.
+  \item \textbf{Validation and rules:} the consumer checks source/station
+        identity and the expected payload shape, preserves absent values,
+        computes completeness, and evaluates explainable pollutant thresholds.
+  \item \textbf{Persistence:} PostgreSQL stores observations and related
+        entities. A unique sensor/time identity and upsert behavior make
+        duplicate delivery safe for the measurement row.
+  \item \textbf{Presentation:} FastAPI, Streamlit, and Grafana query persisted
+        state for different user needs. The dashboards should report source
+        observation age, rather than treating a live service or recent poll as
+        proof of a recent measurement.
+\end{enumerate}
+
+\section{Why the platform separates these components}
+
+\begin{longtable}{@{}p{36mm}p{58mm}p{54mm}@{}}
+\toprule
+\textbf{Boundary} & \textbf{Reason for separation} & \textbf{Operational consequence}\\
+\midrule
+\endhead
+OpenAQ producer / worker & Network polling and data processing have different
+failure and timing characteristics. & A source outage can be distinguished
+from a processing or database outage.\\
+Kafka / PostgreSQL & A message buffer absorbs short-lived differences between
+polling and persistence speed. & Monitor lag and retries; the broker is not a
+substitute for a database backup.\\
+API / dashboards & A stable query interface can serve application clients,
+while Grafana can query operational history directly with read-only access. &
+Use the client interface for station exploration and Grafana for operators;
+avoid giving dashboard readers write credentials.\\
+Live path / backfill & Current collection and history loading have different
+semantics. & Label backfilled data as historical; never infer freshness from
+the time it was loaded.\\
+Rules / ML & Rules are explicit threshold comparisons; the classifier is an
+offline synthetic-data benchmark. & Do not present rule alerts as ML
+predictions or claim validated real-world model performance.\\
+\bottomrule
+\end{longtable}
+
+\section{Failure boundaries and recovery}
+
+The pipeline has multiple independently observable failure points. If OpenAQ
+does not answer, the producer cannot publish a new event; previously persisted
+observations remain queryable. If Kafka is healthy but the worker or database
+is unavailable, messages can remain buffered or be retried according to the
+consumer behavior. If the API is down, persisted data may still be available
+to Grafana. Conversely, a healthy API can return old observations: service
+health and data freshness are separate conditions.
+
+The operator should record the failing component, first failure time, latest
+source timestamp, and the first successful recovery time. Once a dependency is
+restored, verify that the consumer catches up and that the database and
+dashboards show the expected source timestamp. Do not resolve an incident
+solely because containers report \emph{running}.
+
+\section{Data interpretation invariants}
+
+\begin{itemize}
+  \item Keep the source observation timestamp distinct from ingestion,
+        processing, and catalog-refresh timestamps.
+  \item Missing source fields remain missing; a numeric zero is a real value,
+        not a safe replacement for an unavailable measurement.
+  \item A successful scheduled catalog run proves that the catalog task ran;
+        it does not prove that OpenAQ has published a new station reading.
+  \item Threshold-rule events must expose the observed value and threshold.
+        They are explainable project rules, not regulatory AQI classifications.
+  \item ML benchmark scores must be labeled with their generated test data and
+        threshold-derived labels wherever they are displayed.
+\end{itemize}
+
+\section{Operational service boundaries}
+
+\begin{tabularx}{\textwidth}{@{}p{35mm}X@{}}
+\toprule
+\textbf{Service group} & \textbf{Primary responsibility and health evidence}\\
+\midrule
+Source and streaming & OpenAQ producer, Kafka broker, and Python processor.
+Use producer/worker logs and Kafka topic/consumer status; verify the source
+timestamp reaches persistence.\\
+Persistence & PostgreSQL schema, migrations, and project data. Verify database
+readiness and execute a read query; maintain separate backup and restore
+procedures for any deployment that matters.\\
+Application & FastAPI and Streamlit. Check the API health endpoint, source
+status, and the user-visible station view.\\
+Operations and catalog & Airflow and Grafana. Check DAG import/run state and
+the catalog-refresh panel independently from observation age.\\
+Experiment tracking & MLflow. A visible run is evidence of experiment
+metadata, not model validity, production inference, or deployment approval.\\
+\bottomrule
+\end{tabularx}

@@ -311,8 +311,19 @@ air-quality-dataops-mlops/
 - Polling health, catalog refresh health, and source measurement freshness are
   distinct signals.
 
-For the editable technical report covering architecture, technology choices,
-operations, screenshots/layout illustrations, tests, and a proposed Jira sprint
-plan, see [AIR_QUALITY_TECHNICAL_REPORT.tex](docs/AIR_QUALITY_TECHNICAL_REPORT.tex).
+For the modular technical report, start at
+[the report build guide](docs/technical_report/README.md) or
+[main.tex](docs/technical_report/main.tex). It assembles separate chapter
+sources from `docs/technical_report/chapters/`, includes 24 screenshot slots
+across five appendix pages, and provides a manual capture checklist in
+[screenshots/README.md](docs/technical_report/screenshots/README.md). The
+original report path remains as a compatibility entry point:
+[AIR_QUALITY_TECHNICAL_REPORT.tex](docs/AIR_QUALITY_TECHNICAL_REPORT.tex).
+Build commands and the 50-page target are documented in the report appendix;
+the exact page count must be verified after compilation and screenshot
+insertion.
+The current compiled 50-page PDF is
+[AIR_QUALITY_TECHNICAL_REPORT.pdf](docs/technical_report/AIR_QUALITY_TECHNICAL_REPORT.pdf).
+Its screenshot slots remain placeholders until the team adds real captures.
 For the existing implementation walkthrough and presentation guide, see
 [AIR_QUALITY_PROJECT_DEEP_DIVE_GUIDE.pdf](docs/AIR_QUALITY_PROJECT_DEEP_DIVE_GUIDE.pdf).

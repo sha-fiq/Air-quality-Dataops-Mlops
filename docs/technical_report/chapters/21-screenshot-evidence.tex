@@ -1,0 +1,111 @@
+\chapter{Screenshot evidence appendix}
+
+The following pages contain compact spaces for genuine screenshots captured
+from the running project. Until the image files are supplied, each slot shows
+a clearly labeled placeholder. These placeholders are not evidence that a
+service was running when this report was assembled.
+
+\begin{itemize}
+  \item Capture the actual application after verifying the relevant service
+        and data.
+  \item Do not change a screenshot's meaning. Retain useful timestamps,
+        dashboard titles, or status context.
+  \item Exclude API keys, passwords, authorization headers, personal
+        information, and credential prompts.
+  \item Save PNG or JPEG files using the exact names shown in the slots. See
+        \url{docs/technical_report/screenshots/README.md} for the full capture
+        guide.
+  \item Do not use generated schematic illustrations as evidence of a live
+        application.
+\end{itemize}
+
+\noindent
+\screenshotcard{01-system-architecture.png}{1. System architecture}
+{Show major services}{Component boundaries}
+\hfill
+\screenshotcard{02-docker-compose-services.png}{2. Running services}
+{Show Compose status}{Demo environment}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{03-api-health.png}{3. API health}
+{Capture health response}{API response}
+\hfill
+\screenshotcard{04-source-status.png}{4. OpenAQ source status}
+{Show location and timestamp}{Source freshness}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{05-client-overview.png}{5. Client dashboard}
+{Show station overview}{Client-facing status}
+\clearpage
+
+\noindent
+\screenshotcard{06-client-timeseries.png}{6. Client time series}
+{Show plot and time range}{Historical observations}
+\hfill
+\screenshotcard{07-client-alerts.png}{7. Explainable alerts}
+{Show rule or empty state}{Threshold context}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{08-client-location.png}{8. Station location}
+{Show station details}{Monitored location}
+\hfill
+\screenshotcard{09-client-lineage.png}{9. Data lineage}
+{Show catalog timestamp}{Catalog metadata}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{10-airflow-dags.png}{10. Airflow DAG list}
+{Show DAG IDs and state}{Scheduled workflows}
+\clearpage
+
+\noindent
+\screenshotcard{11-airflow-catalog-run.png}{11. Catalog task run}
+{Show successful task status}{Catalog execution}
+\hfill
+\screenshotcard{12-grafana-admin.png}{12. Grafana admin}
+{Show operations panels}{Pipeline monitoring}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{13-grafana-air-quality.png}{13. Grafana air quality}
+{Show selected time range}{Historical dashboard}
+\hfill
+\screenshotcard{14-grafana-model-benchmark.png}{14. ML benchmark}
+{Include synthetic-data note}{Offline benchmark}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{15-kafka-topics.png}{15. Kafka topics}
+{Show configured topics}{Streaming structure}
+\clearpage
+
+\noindent
+\screenshotcard{16-postgresql-records.png}{16. Persisted records}
+{Show source timestamp}{Database persistence}
+\hfill
+\screenshotcard{17-catalog-record.png}{17. Catalog record}
+{Show lineage fields}{Catalog snapshot}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{18-mlflow-experiment.png}{18. MLflow experiment}
+{Show run and metrics}{Experiment tracking}
+\hfill
+\screenshotcard{19-test-results.png}{19. Test results}
+{Show command and outcome}{Test evidence}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{20-jira-board.png}{20. Jira board}
+{Show actual team board}{Work tracking}
+\clearpage
+
+\noindent
+\screenshotcard{21-jira-sprint.png}{21. Jira sprint}
+{Show dates and sprint goal}{Sprint commitment}
+\hfill
+\screenshotcard{22-jira-review.png}{22. Jira review}
+{Show accepted work evidence}{Traceability}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{23-terminal-demo.png}{23. Demo commands}
+{Show sanitized commands}{Reproducible setup}
+\hfill
+\screenshotcard{24-release-checklist.png}{24. Release handover}
+{Show completed checklist}{Delivery readiness}
+\clearpage

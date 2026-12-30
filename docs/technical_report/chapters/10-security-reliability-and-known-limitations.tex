@@ -1,0 +1,17 @@
+\chapter{Security, reliability, and known limitations}
+
+\begin{itemize}
+  \item \textbf{Secrets:} store API/admin passwords in local \code{.env}; keep it
+        out of Git. Grafana uses a separate read-only PostgreSQL role.
+  \item \textbf{Source limits:} OpenAQ cadence and station availability are
+        external dependencies. Data can be old even when polling succeeds.
+  \item \textbf{Delivery guarantee:} Kafka/PostgreSQL work is at-least-once, not
+        a cross-system exactly-once transaction. Idempotent upsert and anomaly
+        checks reduce duplicate effects.
+  \item \textbf{Scale:} Compose and Airflow LocalExecutor target a local
+        demonstration, not multi-node high availability.
+  \item \textbf{ML validity:} generated labels do not validate OpenAQ predictions;
+        real inference requires reviewed labels and independent evaluation.
+  \item \textbf{Monitoring scope:} Grafana panels query database-backed data and
+        catalog snapshots. They are not a full host/container metrics stack.
+\end{itemize}

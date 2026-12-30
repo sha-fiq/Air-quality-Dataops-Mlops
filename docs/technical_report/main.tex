@@ -1,0 +1,187 @@
+\documentclass[11pt,a4paper,openany]{report}
+
+\usepackage[margin=23mm,headheight=16pt,footskip=12mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tikz}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{bookmark}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+
+\definecolor{brandblue}{HTML}{173B63}
+\definecolor{lightblue}{HTML}{EAF2F8}
+\definecolor{darkgray}{HTML}{263238}
+\definecolor{midgray}{HTML}{607D8B}
+\definecolor{lightgray}{HTML}{F3F6F8}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnamber}{HTML}{ED8B00}
+\definecolor{alertred}{HTML}{B3261E}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brandblue,
+  urlcolor=brandblue,
+  citecolor=brandblue,
+  pdftitle={OpenAQ Air Quality DataOps and MLOps Technical Report},
+  pdfauthor={Air Quality DataOps/MLOps Project Team},
+  pdfsubject={Detailed architecture, implementation, operations, testing, and team delivery}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small OpenAQ Air Quality Platform}
+\rhead{\small Technical Report}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\setlist[itemize]{leftmargin=*,itemsep=3pt,topsep=5pt}
+\setlist[enumerate]{leftmargin=*,itemsep=3pt,topsep=5pt}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+\renewcommand{\arraystretch}{1.15}
+
+\lstdefinestyle{powershell}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{lightgray},
+  frame=single,
+  rulecolor=\color{midgray},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+\lstdefinestyle{python}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{lightgray},
+  frame=single,
+  rulecolor=\color{midgray},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  language=Python
+}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\important}[1]{\textbf{\color{brandblue}#1}}
+\newcommand{\screenshotcard}[4]{%
+  \begin{minipage}[t][0.29\textheight][t]{0.475\textwidth}
+  \footnotesize\bfseries\color{brandblue}#2\par
+  \vspace{1mm}
+  \IfFileExists{docs/technical_report/screenshots/#1}{%
+    \includegraphics[width=\linewidth,height=0.17\textheight,keepaspectratio]
+      {docs/technical_report/screenshots/#1}
+  }{%
+    \fcolorbox{midgray}{lightgray}{%
+      \parbox[c][0.17\textheight][c]{0.94\linewidth}{%
+        \centering\scriptsize\bfseries Screenshot placeholder\par
+        \vspace{2mm}
+        Save as \texttt{\detokenize{#1}}\par
+        \vspace{2mm}
+        \normalfont\scriptsize Add a genuine capture; exclude credentials and
+        private data.%
+      }%
+    }%
+  }%
+  \par\vspace{1mm}
+  \scriptsize\textbf{Capture:} #3\par
+  \textbf{Evidence:} #4
+  \end{minipage}%
+}
+
+\begin{document}
+
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[brandblue] (current page.north west) rectangle
+    ([yshift=-72mm]current page.north east);
+  \fill[lightblue] ([yshift=-72mm]current page.north west) rectangle
+    ([yshift=-76mm]current page.north east);
+  \fill[brandblue] (current page.south west) rectangle
+    ([yshift=8mm]current page.south east);
+\end{tikzpicture}
+\vspace*{9mm}
+{\color{white}\Large\bfseries DATA ENGINEERING \& MLOPS\par}
+\vspace{16mm}
+{\color{white}\Huge\bfseries OpenAQ Air Quality\\[3mm]DataOps \& MLOps Platform\par}
+\vspace{8mm}
+{\color{white}\Large Technical Architecture, Implementation, Operations,\\
+Team Management, and Demonstration Report\par}
+\vspace{23mm}
+\begin{tikzpicture}
+  \node[draw=brandblue,fill=white,rounded corners=4pt,line width=1pt,
+        minimum width=0.86\textwidth,minimum height=33mm,align=center]
+    {\Large\bfseries OpenAQ v3 \quad$\rightarrow$\quad Kafka
+      \quad$\rightarrow$\quad PostgreSQL\\[5pt]
+     \large Airflow \quad|\quad FastAPI \quad|\quad Streamlit
+      \quad|\quad Grafana \quad|\quad MLflow};
+\end{tikzpicture}
+\vfill
+\begin{tabularx}{0.86\textwidth}{@{}>{\bfseries}lX@{}}
+Project repository: & \url{https://github.com/sha-fiq/air-quality-dataops-mlops}\\
+Default branch: & \code{main} (GitHub default; not \code{master})\\
+Project root: & \code{air-quality-dataops-mlops/}\\
+Prepared for: & Three-member DataOps/MLOps project team\\
+Report edition: & Technical handover edition, \today\\
+\end{tabularx}
+\vspace{18mm}
+{\scriptsize\color{white}DETAILED DESIGN \quad|\quad OPERATIONS \quad|\quad EVIDENCE}
+\end{titlepage}
+
+\pagenumbering{roman}
+\input{docs/technical_report/frontmatter.tex}
+\clearpage
+\begingroup
+\small
+\setlength{\parskip}{0pt}
+\tableofcontents
+\endgroup
+\clearpage
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+
+\input{docs/technical_report/chapters/01-project-overview-and-scope.tex}
+\input{docs/technical_report/chapters/02-system-architecture.tex}
+\input{docs/technical_report/chapters/03-technology-choices-and-trade-offs.tex}
+\input{docs/technical_report/chapters/04-data-model-and-quality.tex}
+\input{docs/technical_report/chapters/05-interfaces-and-dashboard-guide.tex}
+\input{docs/technical_report/chapters/06-machine-learning-and-interpretation.tex}
+\input{docs/technical_report/chapters/07-deployment-and-operator-runbook.tex}
+\input{docs/technical_report/chapters/08-quality-assurance-and-testing.tex}
+\input{docs/technical_report/chapters/09-jira-team-management-and-sprint-proposal.tex}
+\input{docs/technical_report/chapters/10-security-reliability-and-known-limitations.tex}
+\input{docs/technical_report/chapters/11-roadmap.tex}
+\input{docs/technical_report/chapters/12-conclusion.tex}
+
+\input{docs/technical_report/chapters/15-implementation-deep-dive.tex}
+\input{docs/technical_report/chapters/16-operational-scenarios.tex}
+\input{docs/technical_report/chapters/17-data-contracts-and-api-reference.tex}
+\input{docs/technical_report/chapters/18-jira-backlog-and-evidence-plan.tex}
+
+\appendix
+\input{docs/technical_report/chapters/13-repository-map.tex}
+\input{docs/technical_report/chapters/14-reproducible-report-build.tex}
+\input{docs/technical_report/chapters/19-test-catalog.tex}
+\input{docs/technical_report/chapters/20-demonstration-and-defense-guide.tex}
+\input{docs/technical_report/chapters/21-screenshot-evidence.tex}
+
+\input{docs/technical_report/references.tex}
+
+\end{document}

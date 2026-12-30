@@ -1,0 +1,28 @@
+\chapter{Repository map}
+
+\begin{tabularx}{\textwidth}{@{}p{70mm}X@{}}
+\toprule
+\textbf{Path} & \textbf{Purpose}\\
+\midrule
+\code{ingestion/openaq_client.py} & OpenAQ v3 API access, parameter/unit
+normalization, latest/history data.\\
+\code{ingestion/kafka_producer.py} & Publishes changed source readings to Kafka.\\
+\code{processing/spark_streaming.py} & Python Kafka consumer/worker and optional
+Spark parsing helper.\\
+\code{processing/data_cleaning.py} & Validation, field completeness, missing
+values, and data-quality report.\\
+\code{processing/anomaly_rules.py} & Explainable threshold checks.\\
+\code{database/schema.sql} & PostgreSQL schema for measurements, alerts,
+predictions, sensors, and lineage.\\
+\code{database/connection.py} & Database access and persistence methods.\\
+\code{api/main.py} & FastAPI health, freshness, measurement, alert, and catalog
+endpoints.\\
+\code{dashboard/app.py} & Streamlit station dashboard.\\
+\code{grafana/dashboards/} & Provisioned admin and historical dashboard JSON.\\
+\code{airflow/dags/} & Scheduled quality, pipeline, and catalog DAGs.\\
+\code{ml/train.py} & Generated-data training and offline algorithm comparison.\\
+\code{ml/models/metrics.json} & Tracked model evaluation artifact.\\
+\code{tests/} & Unit, integration, and end-to-end tests.\\
+\code{docker-compose.yml} & Local multi-service runtime definition.\\
+\bottomrule
+\end{tabularx}
