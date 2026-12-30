@@ -1,0 +1,66 @@
+\chapter{Architecture système}
+
+\section{Chemin des données de bout en bout}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm and 4mm,
+  box/.style={draw=brandblue,fill=lightblue,rounded corners,
+              align=center,text width=25mm,minimum height=13mm},
+  store/.style={box,fill=lightgray},
+  flow/.style={-{Stealth[length=2mm]},thick,draw=brandblue},
+  support/.style={-{Stealth[length=2mm]},dashed,draw=midgray}
+]
+\node[box] (source) {OpenAQ v3\\station configurée};
+\node[box,right=of source] (producer) {Producteur Python\\collecte et normalisation};
+\node[box,right=of producer] (raw) {Kafka\\\code{raw_data}};
+\node[box,right=of raw] (worker) {Worker Python\\validation et alertes};
+\node[store,right=of worker] (db) {PostgreSQL\\mesures, alertes, catalogue};
+\node[box,below=of db,xshift=-24mm] (api) {FastAPI\\API santé et données};
+\node[box,left=of api] (client) {Streamlit\\tableau de bord station};
+\node[box,right=of api] (grafana) {Grafana\\exploitation et historique};
+\node[box,above=of db,xshift=-17mm] (airflow) {Airflow\\contrôles et catalogue};
+\node[box,above=of airflow] (mlflow) {MLflow\\suivi d'expériences};
+\draw[flow] (source) -- (producer);
+\draw[flow] (producer) -- (raw);
+\draw[flow] (raw) -- (worker);
+\draw[flow] (worker) -- (db);
+\draw[flow] (db) -- (api);
+\draw[flow] (api) -- (client);
+\draw[flow] (db) -- (grafana);
+\draw[support] (airflow) -- (db);
+\draw[support] (mlflow) -- (airflow);
+\end{tikzpicture}
+\caption{Architecture logique. Les flèches pleines représentent le flux de
+mesures ; les flèches pointillées représentent le support planifié et le suivi.}
+\label{fig:architecture}
+\end{figure}
+
+\section{Cycle de vie d'une mesure}
+\begin{enumerate}
+  \item Le producteur s'authentifie auprès d'OpenAQ, lit les métadonnées des
+        capteurs et interroge le point d'accès
+        \code{/v3/locations/location-id/latest} de la station configurée.
+  \item Les paramètres et unités pris en charge sont normalisés. Les mesures
+        sont regroupées dans un instantané de station avec leurs horodatages
+        sources ; les instantanés inchangés ne sont pas republiés.
+  \item Le producteur envoie l'instantané vers le topic Kafka \code{raw_data}.
+  \item Le consommateur vérifie que la source et la station correspondent à la
+        station OpenAQ configurée. Les enregistrements invalides sont isolés
+        dans \code{invalid_data}.
+  \item Le worker valide le schéma, préserve les champs manquants, calcule la
+        complétude et évalue les règles de seuils configurées.
+  \item PostgreSQL effectue un \emph{upsert} de la mesure et persiste les
+        événements de règles éventuels. Les résultats valides sont publiés vers
+        \code{processed_data} et \code{anomalies}.
+  \item Le consommateur valide l'offset Kafka après réussite de la persistance
+        et des publications requises. Cela permet la reprise/relecture, sans
+        garantir une transaction \emph{exactly-once} distribuée.
+  \item L'API et les tableaux de bord lisent les données persistées. Airflow
+        enregistre périodiquement le lignage du catalogue et les métriques de
+        synthèse.
+\end{enumerate}
+
+\inlineevidence{01-system-architecture.png}{Architecture système}
+{Montrer les services principaux et leurs flux}{Frontières des composants}

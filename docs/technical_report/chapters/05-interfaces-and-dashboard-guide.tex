@@ -1,0 +1,183 @@
+\chapter{Guide des interfaces et des tableaux de bord}
+
+\section{Tableau de bord client : Streamlit}
+
+Le tableau de bord Streamlit est accessible à l'adresse
+\url{http://localhost:8501}. Il actualise sa vue base de données une fois par
+minute. La figure ci-dessous est un schéma illustratif basé sur l'interface
+implémentée ; ce n'est pas une capture d'écran d'un navigateur actif.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small]
+\draw[rounded corners=4pt,fill=lightgray,draw=midgray] (0,0) rectangle (15,7.5);
+\fill[brandblue] (0,6.82) rectangle (15,7.5);
+\node[anchor=west,text=white,font=\bfseries\large] at (0.35,7.16)
+  {Supervision Qualité de l'air --- DataOps \& MLOps};
+\node[anchor=west,text=darkgray,font=\bfseries] at (0.45,6.45)
+  {Statut station OpenAQ : frais/obsolète selon l'horodatage source};
+\foreach \x/\metriclabel/\metricvalue in {
+  0.5/PM2.5/Publié,
+  2.9/PM10/Publié ou N/D,
+  5.3/NO2/Publié ou N/D,
+  7.7/O3/Publié ou N/D,
+  10.1/Température/Publié ou N/D,
+  12.5/Humidité/Publié ou N/D} {
+  \draw[rounded corners=3pt,fill=white,draw=midgray] (\x,5.25) rectangle
+    ++(2.1,0.9);
+  \node[font=\bfseries\footnotesize] at ({\x+1.05},5.88) {\metriclabel};
+  \node[font=\scriptsize,text=brandblue] at ({\x+1.05},5.55) {\metricvalue};
+}
+\node[anchor=west,font=\bfseries] at (0.5,4.85) {Onglets};
+\foreach \x/\tablabel in {0.6/Séries temporelles,3.0/Anomalies détectées,
+  6.2/Station OpenAQ,9.4/Statut modèle,12.1/Lignage DataOps} {
+  \draw[rounded corners=2pt,fill=lightblue,draw=brandblue]
+    (\x,4.25) rectangle ++(2.3,0.4);
+  \node[font=\scriptsize] at ({\x+1.15},4.45) {\tablabel};
+}
+\draw[rounded corners=3pt,fill=white,draw=midgray] (0.5,0.45) rectangle (14.5,3.75);
+\node[anchor=west,font=\bfseries] at (0.8,3.43) {Tendances des mesures};
+\draw[->,draw=midgray] (1,1) -- (1,3.0);
+\draw[->,draw=midgray] (1,1) -- (13.9,1);
+\draw[thick,draw=brandblue] plot[smooth] coordinates
+  {(1.2,1.7)(3,2.4)(4.4,1.9)(6.5,2.8)(8.1,2.2)(10.3,2.65)(12.0,2.0)(13.6,2.45)};
+\draw[thick,dashed,draw=okgreen] plot[smooth] coordinates
+  {(1.2,1.35)(3,1.75)(4.4,1.55)(6.5,2.1)(8.1,1.65)(10.3,2.0)(12.0,1.6)(13.6,1.9)};
+\node[anchor=west,font=\scriptsize,text=midgray] at (1.15,0.65)
+  {Les courbes ne s'affichent que pour les valeurs publiées par la station ; les absences restent indisponibles.};
+\end{tikzpicture}
+\caption{Disposition illustrative du tableau de bord client Streamlit,
+reconstituée à partir des sections implémentées. Remplacer par une capture
+réelle après déploiement si une preuve photographique est requise.}
+\label{fig:streamlit-preview}
+\end{figure}
+
+\inlineevidence{05-client-overview.png}{Tableau de bord client Streamlit}
+{Montrer la vue générale station}{Statut côté client}
+\inlineevidence{06-client-timeseries.png}{Séries temporelles client}
+{Montrer le graphique et la plage temporelle}{Observations historiques}
+\inlineevidence{07-client-alerts.png}{Alertes explicables client}
+{Montrer une alerte de règle ou l'état vide}{Contexte de seuil}
+\inlineevidence{08-client-location.png}{Localisation de la station OpenAQ}
+{Montrer la carte et les détails station}{Site supervisé}
+\inlineevidence{09-client-lineage.png}{Lignage des données (client)}
+{Montrer l'horodatage catalogue}{Métadonnées catalogue}
+
+\section{Grafana Admin \& Pipeline Monitoring}
+
+Ouvrir \url{http://localhost:3000} puis sélectionner
+\textbf{OpenAQ Admin \& Pipeline Monitoring}. La plage par défaut est de 24
+heures avec un rafraîchissement toutes les minutes.
+
+\begin{itemize}
+  \item \textbf{Âge de la dernière observation OpenAQ :} âge du dernier
+        horodatage source persisté ; signal principal de fraîcheur.
+  \item \textbf{Âge de rafraîchissement du catalogue :} âge du dernier
+        instantané de lignage écrit par le DAG Airflow ; ne prouve pas que la
+        station a publié une nouvelle mesure.
+  \item \textbf{Mesures OpenAQ et complétude (24h) :} volume récent persisté et
+        complétude moyenne sur six champs.
+  \item \textbf{Alertes de règles OpenAQ (24h) :} nombre d'événements de règles
+        persistés.
+  \item \textbf{Observations OpenAQ :} séries temporelles PM2.5/PM10 publiées.
+  \item \textbf{Instantanés de complétude et dernières exécutions :} synthèses
+        produites par \code{openaq_realtime_data_catalog}.
+  \item \textbf{Alertes récentes :} dernières lignes d'alerte et seuils.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\draw[rounded corners=4pt,fill=lightgray,draw=midgray] (0,0) rectangle (15,7.5);
+\fill[brandblue] (0,6.82) rectangle (15,7.5);
+\node[anchor=west,text=white,font=\bfseries\large] at (0.35,7.16)
+ {OpenAQ Admin \& Pipeline Monitoring};
+\foreach \x/\w/\paneltitle/\panelvalue in {
+  0.35/2.7/Âge observation/Horodatage source,
+  3.25/2.7/Maj catalogue/Instantané Airflow,
+  6.15/2.4/Mesures/Dernières 24h,
+  8.75/2.8/Complétude/Champs publiés,
+  11.75/2.9/Alertes règles/Dernières 24h} {
+  \draw[rounded corners=3pt,fill=white,draw=midgray]
+    (\x,5.45) rectangle ++(\w,1.05);
+  \node[font=\bfseries] at ({\x+\w/2},6.18) {\paneltitle};
+  \node[text=brandblue] at ({\x+\w/2},5.82) {\panelvalue};
+}
+\draw[rounded corners=3pt,fill=white,draw=midgray] (0.35,2.55) rectangle (7.3,5.15);
+\draw[rounded corners=3pt,fill=white,draw=midgray] (7.65,2.55) rectangle (14.65,5.15);
+\node[anchor=west,font=\bfseries] at (0.6,4.85) {Observations de polluants OpenAQ};
+\node[anchor=west,font=\bfseries] at (7.9,4.85) {Instantanés de complétude catalogue};
+\draw[->,draw=midgray] (0.8,2.9) -- (0.8,4.45);
+\draw[->,draw=midgray] (0.8,2.9) -- (6.9,2.9);
+\draw[thick,draw=brandblue] plot[smooth] coordinates
+ {(1,3.25)(2,3.7)(3,3.45)(4.2,4.15)(5.1,3.65)(6.7,4.25)};
+\draw[thick,draw=okgreen] plot[smooth] coordinates
+ {(1,3.05)(2,3.3)(3,3.15)(4.2,3.55)(5.1,3.3)(6.7,3.7)};
+\draw[->,draw=midgray] (8.05,2.9) -- (8.05,4.45);
+\draw[->,draw=midgray] (8.05,2.9) -- (14.25,2.9);
+\draw[thick,draw=warnamber] plot[smooth] coordinates
+ {(8.3,3.35)(9.2,3.65)(10.4,3.6)(11.6,3.95)(12.8,3.9)(14.0,4.2)};
+\draw[rounded corners=3pt,fill=white,draw=midgray] (0.35,0.45) rectangle (7.3,2.25);
+\draw[rounded corners=3pt,fill=white,draw=midgray] (7.65,0.45) rectangle (14.65,2.25);
+\node[anchor=west,font=\bfseries] at (0.6,1.95) {Dernières exécutions catalogue};
+\node[anchor=west,font=\bfseries] at (7.9,1.95) {Alertes récentes de règles};
+\foreach \y in {1.55,1.2,0.85} {
+ \draw[draw=lightblue,line width=1.4pt] (0.6,\y) -- (7.0,\y);
+ \draw[draw=lightblue,line width=1.4pt] (7.9,\y) -- (14.3,\y);
+}
+\node[anchor=west,text=midgray] at (0.5,0.12)
+ {Disposition illustrative ; les valeurs réelles dépendent de PostgreSQL et des exécutions Airflow.};
+\end{tikzpicture}
+\caption{Disposition illustrative du tableau de bord Grafana d'administration
+basée sur les panneaux provisionnés.}
+\label{fig:grafana-admin-preview}
+\end{figure}
+
+\inlineevidence{12-grafana-admin.png}{Grafana Admin \& Pipeline Monitoring}
+{Montrer les panneaux opérateur}{Supervision pipeline}
+
+\section{Grafana OpenAQ Air Quality Overview et panneau ML}
+
+La vue historique couvre par défaut 90 jours afin de rendre visibles les
+observations peu fréquentes. Elle affiche l'âge d'observation, le volume, les
+particules, les gaz disponibles, la température, l'humidité, les alertes et la
+complétude moyenne. \important{Le benchmark ML hors ligne est le dernier
+panneau texte situé en bas de ce tableau de bord}, intitulé
+\textbf{Offline ML benchmark --- synthetic labels, not OpenAQ validation}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\draw[rounded corners=4pt,fill=lightgray,draw=midgray] (0,0) rectangle (15,7.7);
+\fill[brandblue] (0,7.02) rectangle (15,7.7);
+\node[anchor=west,text=white,font=\bfseries\large] at (0.35,7.36)
+ {OpenAQ Air Quality Overview --- suivi historique};
+\foreach \x/\metriclabel in {0.5/Âge observation,4.2/Nombre de mesures,
+  8.0/Complétude moyenne} {
+  \draw[rounded corners=3pt,fill=white,draw=midgray] (\x,6.0) rectangle ++(3.1,0.72);
+  \node[font=\bfseries] at ({\x+1.55},6.46) {\metriclabel};
+}
+\foreach \x/\y/\paneltitle in {0.5/3.7/Particules fines,
+  7.8/3.7/Polluants gazeux,0.5/1.7/Température et humidité,
+  7.8/1.7/Alertes et complétude} {
+  \draw[rounded corners=3pt,fill=white,draw=midgray] (\x,\y) rectangle ++(6.7,1.75);
+  \node[anchor=west,font=\bfseries] at ({\x+0.2},{\y+1.48}) {\paneltitle};
+  \draw[draw=lightblue,line width=1.5pt] ({\x+0.35},{\y+0.4}) -- ({\x+6.3},{\y+0.4});
+  \draw[thick,draw=brandblue] plot[smooth] coordinates
+   {({\x+0.4},{\y+0.6})({\x+1.5},{\y+0.9})({\x+2.6},{\y+0.72})({\x+3.8},{\y+1.2})({\x+5.0},{\y+0.8})({\x+6.2},{\y+1.25})};
+}
+\draw[rounded corners=3pt,fill=white,draw=warnamber,line width=1pt] (0.5,0.35) rectangle (14.5,1.2);
+\node[anchor=west,font=\bfseries,text=brandblue] at (0.75,0.93)
+ {Benchmark ML hors ligne --- étiquettes synthétiques, pas une validation OpenAQ};
+\node[anchor=west] at (0.75,0.62)
+ {Random Forest : F1 0.8571 \qquad Gradient Boosting : F1 0.8571};
+\node[anchor=west,text=alertred] at (0.75,0.4)
+ {Enregistrements de test générés uniquement ; non représentatif des performances réelles.};
+\end{tikzpicture}
+\caption{Vue historique illustrative incluant l'emplacement du panneau ML. Dans
+Grafana, faire défiler jusqu'en bas du tableau de bord pour consulter ce panneau.}
+\label{fig:grafana-overview-preview}
+\end{figure}
+
+\inlineevidence{13-grafana-air-quality.png}{Grafana OpenAQ Air Quality Overview}
+{Montrer la plage temporelle sélectionnée}{Vue historique}

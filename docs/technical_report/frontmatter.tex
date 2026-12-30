@@ -1,0 +1,55 @@
+\chapter*{Contrôle du document}
+\addcontentsline{toc}{chapter}{Contrôle du document}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Élément} & \textbf{Valeur}\\
+\midrule
+Objet & Expliquer la conception du projet, justifier le choix des technologies
+retenues, détailler l'exploitation et la supervision de la plateforme, et
+proposer une organisation Jira pour une équipe de trois personnes.\\
+Public cible & Équipe projet, enseignants, évaluateurs et opérateurs préparant
+une démonstration ou une passation technique.\\
+Convention de preuve & Les descriptions d'architecture et de comportement
+reflètent la configuration versionnée dans le dépôt. Les figures de tableaux de
+bord issues de cette source sont des schémas illustratifs basés sur les
+définitions versionnées ; ce ne sont pas des captures d'une session navigateur
+active. L'annexe des captures d'écran conserve des emplacements dédiés jusqu'à
+l'ajout manuel des images réelles.\\
+Statut Jira & Ce rapport propose une organisation Jira et un plan de sprints.
+Il ne prétend pas que les tickets ou sprints ont été créés ou mis à jour dans
+une instance Jira.\\
+Note de validation & Les tests unitaires ciblés (catalogue/tableaux de bord)
+ont réussi dans l'environnement de travail. Les tests d'intégration PostgreSQL
+et la vérification des conteneurs actifs nécessitent que les services soient
+démarrés.\\
+\bottomrule
+\end{tabularx}
+
+\chapter*{Résumé exécutif}
+\addcontentsline{toc}{chapter}{Résumé exécutif}
+
+Ce projet collecte les observations de qualité de l'air depuis une station
+OpenAQ v3 configurée et les expose à des fins de suivi opérationnel et de
+consultation client. Un producteur Python interroge le point d'accès
+\emph{latest measurements} d'OpenAQ, publie les instantanés modifiés dans
+Kafka, et un consommateur Python valide, nettoie et persiste les mesures ainsi
+que les alertes de règles explicables dans PostgreSQL. FastAPI expose les
+données et l'état des services. Streamlit fournit une interface orientée
+station ; Grafana propose un tableau de bord d'administration/exploitation et une
+vue historique. Airflow exécute les tâches planifiées de qualité et de
+catalogue, et MLflow est conservé pour le suivi des expériences.
+
+Le terme \emph{temps réel} décrit l'exécution continue du chemin de collecte et
+de traitement, et non la fréquence à laquelle la station publie de nouvelles
+mesures. L'intervalle d'interrogation par défaut du producteur est de 60
+secondes ; OpenAQ peut renvoyer une observation plus ancienne ou inchangée.
+L'horodatage d'origine de la mesure est conservé et la fraîcheur est
+indiquée séparément.
+
+Les modèles de machine learning ont été entraînés et évalués sur de la
+télémétrie synthétique avec des étiquettes dérivées de seuils. Leur benchmark
+est présenté uniquement comme une comparaison logicielle hors ligne. Le projet
+ne revendique pas de performance prédictive validée sur les données OpenAQ, et
+l'inférence sur données réelles reste désactivée en attente d'étiquettes
+vérifiées de manière indépendante.

@@ -1,0 +1,68 @@
+\chapter{Scénarios opérationnels et guide de décision}
+
+\section{Scénario : les tableaux de bord n'affichent aucune donnée}
+
+\begin{enumerate}
+  \item Exécuter \code{docker compose ps} pour vérifier l'état de PostgreSQL,
+        Kafka, producteur, worker, API et tableaux de bord.
+  \item Appeler \code{/health} et \code{/source-status}. Une API saine avec un
+        horodatage ancien indique un retard en amont plutôt qu'une panne DB.
+  \item Consulter les logs du producteur et du worker (authentification,
+        sérialisation, validation, persistance).
+  \item Vérifier l'identifiant de station configuré et la présence de lignes
+        dans PostgreSQL.
+  \item Dans Grafana, contrôler la datasource PostgreSQL, le rôle en lecture
+        seule et les requêtes des panneaux.
+  \item Dans Streamlit, vérifier l'accès à l'API/DB et rafraîchir la vue.
+\end{enumerate}
+
+\section{Scénario : les mesures sont anciennes}
+
+Le producteur interroge OpenAQ toutes les 60 secondes par défaut. Si la source
+elle-même n'a pas publié de nouvelle valeur, augmenter la fréquence de polling
+ne fera qu'augmenter les requêtes sans rajeunir la mesure. La valeur doit être
+signalée comme obsolète (\emph{stale}) en conservant son horodatage source.
+
+\section{Scénario : le tableau de bord catalogue reste vide}
+
+Le DAG de catalogue résume les mesures déjà présentes dans PostgreSQL.
+Vérifier que le DAG est activé, importé sans erreur par le scheduler Airflow et
+qu'au moins une exécution a réussi. Une exécution réussie avec zéro ligne
+source est un résultat normal et ne doit pas être masquée.
+
+\section{Scénario : un test échoue}
+
+\begin{longtable}{@{}p{39mm}p{51mm}p{59mm}@{}}
+\toprule
+\textbf{Catégorie} & \textbf{Périmètre probable} & \textbf{Action suivante}\\
+\midrule
+\endhead
+Assertion unitaire & Changement de logique ou fixture obsolète. & Comparer la
+sortie réelle et attendue sans désactiver le test.\\
+Connexion DB & Configuration ou environnement d'intégration. & Vérifier la
+disponibilité PostgreSQL, \code{DATABASE_URL} et les migrations.\\
+JSON / requête Grafana & Structure du dashboard ou requête SQL. & Valider le
+JSON puis tester la requête sur le schéma réel.\\
+Démarrage conteneur & Build, healthcheck ou ordre de dépendance. & Lancer
+\code{docker compose config --quiet} et lire les logs du premier conteneur
+arrêté.\\
+Requête OpenAQ & Clé API, réseau, quota ou station. & Vérifier la présence de
+la clé sans l'afficher ; noter le code HTTP et l'ID station.\\
+\bottomrule
+\end{longtable}
+
+\section{Scénario : passation d'incident sécurisée}
+
+Consigner une chronologie en UTC (service affecté, symptôme, horodatage
+source, logs nettoyés, tests exécutés, mitigation, ticket Jira). Exclure toute
+clé API, mot de passe, cookie ou URL contenant des identifiants.
+
+\section{Liste de vérification de reprise}
+
+\begin{enumerate}
+  \item Corriger la cause racine (configuration, dépendance ou code).
+  \item Redémarrer le service affecté sans supprimer les volumes persistants.
+  \item Vérifier les endpoints de santé et la présence des nouvelles mesures.
+  \item Vérifier séparément le catalogue Airflow et les panneaux Grafana.
+  \item Documenter les points restants dans Jira avant clôture.
+\end{enumerate}

@@ -1,0 +1,28 @@
+\chapter{Cartographie du dépôt}
+
+\begin{tabularx}{\textwidth}{@{}p{70mm}X@{}}
+\toprule
+\textbf{Chemin} & \textbf{Rôle}\\
+\midrule
+\code{ingestion/openaq_client.py} & Accès API OpenAQ v3, normalisation des
+paramètres/unités, données récentes et historiques.\\
+\code{ingestion/kafka_producer.py} & Publication des mesures modifiées vers Kafka.\\
+\code{processing/spark_streaming.py} & Consommateur/worker Kafka Python et aide
+de parsing Spark optionnelle.\\
+\code{processing/data_cleaning.py} & Validation, complétude, valeurs manquantes
+et rapport de qualité.\\
+\code{processing/anomaly_rules.py} & Vérifications explicables par seuils.\\
+\code{database/schema.sql} & Schéma PostgreSQL pour mesures, alertes,
+prédictions, capteurs et lignage.\\
+\code{database/connection.py} & Accès base de données et persistance.\\
+\code{api/main.py} & Endpoints FastAPI de santé, fraîcheur, mesures, alertes et
+catalogue.\\
+\code{dashboard/app.py} & Tableau de bord station Streamlit.\\
+\code{grafana/dashboards/} & JSON des tableaux de bord admin et historique.\\
+\code{airflow/dags/} & DAGs planifiés de qualité, pipeline et catalogue.\\
+\code{ml/train.py} & Entraînement sur données générées et comparaison hors ligne.\\
+\code{ml/models/metrics.json} & Artefact de métriques d'évaluation suivi.\\
+\code{tests/} & Tests unitaires, d'intégration et de bout en bout.\\
+\code{docker-compose.yml} & Définition de l'environnement local multi-services.\\
+\bottomrule
+\end{tabularx}

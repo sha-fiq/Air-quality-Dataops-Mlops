@@ -1,0 +1,109 @@
+\chapter{Annexe des preuves par captures d'écran}
+
+Les pages suivantes réservent des emplacements dédiés aux captures d'écran
+réelles prises depuis le projet en cours d'exécution. Tant que les fichiers
+image ne sont pas fournis, chaque emplacement affiche un cadre clairement
+identifié.
+
+\begin{itemize}
+  \item Capturer l'application réelle après avoir vérifié le service et les
+        données concernés.
+  \item Conserver les horodatages, titres de tableaux de bord et indicateurs de
+        statut utiles.
+  \item Exclure toute clé API, mot de passe, en-tête d'autorisation ou donnée
+        personnelle.
+  \item Enregistrer les fichiers PNG ou JPEG sous les noms exacts indiqués dans
+        les emplacements. Consulter
+        \url{docs/technical_report/screenshots/README.md} pour le guide complet.
+\end{itemize}
+
+\noindent
+\screenshotcard{01-system-architecture.png}{1. Architecture système}
+{Montrer les services principaux}{Frontières des composants}
+\hfill
+\screenshotcard{02-docker-compose-services.png}{2. Services actifs}
+{Afficher le statut Compose}{Environnement de démo}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{03-api-health.png}{3. Santé API}
+{Capturer la réponse /health}{Réponse API}
+\hfill
+\screenshotcard{04-source-status.png}{4. Statut source OpenAQ}
+{Montrer station et horodatage}{Fraîcheur source}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{05-client-overview.png}{5. Tableau de bord client}
+{Montrer la vue station}{Statut côté client}
+\clearpage
+
+\noindent
+\screenshotcard{06-client-timeseries.png}{6. Séries temporelles client}
+{Montrer le graphique et la plage}{Observations historiques}
+\hfill
+\screenshotcard{07-client-alerts.png}{7. Alertes explicables}
+{Montrer une règle ou l'état vide}{Contexte de seuil}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{08-client-location.png}{8. Localisation de la station}
+{Montrer les détails station}{Site supervisé}
+\hfill
+\screenshotcard{09-client-lineage.png}{9. Lignage des données}
+{Montrer l'horodatage catalogue}{Métadonnées catalogue}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{10-airflow-dags.png}{10. Liste des DAGs Airflow}
+{Montrer IDs et états}{Workflows planifiés}
+\clearpage
+
+\noindent
+\screenshotcard{11-airflow-catalog-run.png}{11. Exécution du DAG catalogue}
+{Montrer le succès de la tâche}{Exécution catalogue}
+\hfill
+\screenshotcard{12-grafana-admin.png}{12. Grafana admin}
+{Montrer les panneaux opérateur}{Supervision pipeline}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{13-grafana-air-quality.png}{13. Grafana qualité de l'air}
+{Montrer la plage sélectionnée}{Vue historique}
+\hfill
+\screenshotcard{14-grafana-model-benchmark.png}{14. Benchmark ML}
+{Inclure la note données synthétiques}{Benchmark hors ligne}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{15-kafka-topics.png}{15. Topics Kafka}
+{Montrer les topics configurés}{Structure streaming}
+\clearpage
+
+\noindent
+\screenshotcard{16-postgresql-records.png}{16. Enregistrements persistés}
+{Montrer l'horodatage source}{Persistance base de données}
+\hfill
+\screenshotcard{17-catalog-record.png}{17. Enregistrement catalogue}
+{Montrer les champs de lignage}{Instantané catalogue}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{18-mlflow-experiment.png}{18. Expérience MLflow}
+{Montrer le run et les métriques}{Suivi d'expériences}
+\hfill
+\screenshotcard{19-test-results.png}{19. Résultats des tests}
+{Montrer commande et résultat}{Preuve de test}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{20-jira-board.png}{20. Tableau Jira}
+{Montrer le vrai tableau d'équipe}{Suivi des tâches}
+\clearpage
+
+\noindent
+\screenshotcard{21-jira-sprint.png}{21. Sprint Jira}
+{Montrer dates et objectif}{Engagement de sprint}
+\hfill
+\screenshotcard{22-jira-review.png}{22. Revue Jira}
+{Montrer les preuves acceptées}{Traçabilité}
+\par\vspace{2mm}
+\noindent
+\screenshotcard{23-terminal-demo.png}{23. Commandes de démo}
+{Montrer commandes nettoyées}{Installation reproductible}
+\hfill
+\screenshotcard{24-release-checklist.png}{24. Checklist de livraison}
+{Montrer la liste complétée}{Préparation livraison}
+\clearpage

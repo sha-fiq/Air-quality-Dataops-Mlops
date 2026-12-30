@@ -1,0 +1,51 @@
+\chapter{Machine learning et interprétation}
+
+\section{Ce que mesure le benchmark}
+
+Le dépôt compare les classifieurs Random Forest et Gradient Boosting sur de la
+télémétrie synthétique avec des étiquettes dérivées de règles de seuils. Le
+panneau Grafana versionné présente un instantané statique sur 40
+enregistrements de test générés :
+
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Algorithme} & \textbf{Exactitude} & \textbf{Précision} &
+\textbf{Rappel} & \textbf{F1} & \textbf{ROC-AUC}\\
+\midrule
+Random Forest & 0.9750 & 0.7500 & 1.0000 & 0.8571 & 1.0000\\
+Gradient Boosting & 0.9750 & 0.7500 & 1.0000 & 0.8571 & 0.9865\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Exactitude (\emph{Accuracy}) :} proportion de tous les exemples
+        de test correctement classifiés.
+  \item \textbf{Précision :} proportion d'anomalies prédites qui sont
+        réellement étiquetées comme anomalies.
+  \item \textbf{Rappel (\emph{Recall}) :} proportion d'anomalies réelles
+        détectées par le modèle.
+  \item \textbf{F1 :} moyenne harmonique de la précision et du rappel.
+  \item \textbf{ROC-AUC :} mesure la séparation de classement sur l'ensemble
+        des seuils de probabilité pour ce jeu de données généré.
+\end{itemize}
+
+Des étiquettes générées ne constituent pas une vérité terrain indépendante. Des
+scores élevés peuvent simplement refléter la proximité entre la règle de
+génération et les variables d'entrée. Ce benchmark démontre un workflow
+d'entraînement et d'évaluation logiciel, pas un classifieur prêt pour la
+production.
+
+\section{Pourquoi l'inférence OpenAQ est désactivée}
+
+Pour une évaluation supervisée fiable, chaque observation nécessite une
+étiquette cible vérifiée indépendamment et un protocole de séparation
+entraînement/test sans fuite de données. Le projet ne dispose pas encore d'un
+tel jeu OpenAQ étiqueté. Le workflow \code{/predict} pour OpenAQ est donc
+désactivé et le statut du modèle dans le tableau de bord l'indique clairement.
+
+\inlineevidence{14-grafana-model-benchmark.png}{Benchmark ML dans Grafana}
+{Inclure la note données synthétiques}{Benchmark hors ligne}
+\inlineevidence{18-mlflow-experiment.png}{Expérience MLflow}
+{Montrer le run et les métriques}{Suivi d'expériences}

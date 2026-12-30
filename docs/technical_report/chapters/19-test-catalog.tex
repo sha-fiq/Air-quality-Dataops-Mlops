@@ -1,0 +1,65 @@
+\chapter{Catalogue des tests et registre de vérification}
+
+\section{Ce que prouve chaque niveau de test}
+
+\begin{longtable}{@{}p{29mm}p{65mm}p{60mm}@{}}
+\toprule
+\textbf{Niveau} & \textbf{Exemple de preuve} & \textbf{Ce qu'il ne prouve pas}\\
+\midrule
+\endhead
+Unitaire & Parsing, normalisation, seuils ou logique catalogue. & Disponibilité
+API externe, réseau Docker ou identifiants.\\
+Intégration & Interaction avec PostgreSQL, Kafka ou API. & Comportement complet
+de bout en bout.\\
+Configuration & Validation Compose et JSON Grafana. & Démarrage effectif des
+services ou présence de données.\\
+Smoke / E2E & Enregistrement source visible dans DB et UI. & Fiabilité long
+terme ou tenue en charge de production.\\
+Évaluation ML & Métriques sur jeu et split déclarés. & Généralisation hors de ce
+jeu ou validité d'étiquettes générées.\\
+\bottomrule
+\end{longtable}
+
+\section{Commandes ciblées}
+
+\begin{lstlisting}[style=powershell]
+python -m pytest tests/test_openaq_realtime_catalog.py tests/test_grafana_reader.py
+python -m pytest tests/test_database.py
+python -m pytest tests
+docker compose config --quiet
+\end{lstlisting}
+
+\section{Registre de vérification de cette édition}
+
+\begin{longtable}{@{}p{60mm}p{38mm}p{56mm}@{}}
+\toprule
+\textbf{Vérification} & \textbf{Résultat consigné} & \textbf{Interprétation}\\
+\midrule
+\endhead
+Tests catalogue et Grafana-reader & 7 tests réussis lors de la validation
+précédente. & Preuve unitaire/configuration uniquement.\\
+Configuration Docker Compose & Validée statiquement. & Ne prouve pas un
+déploiement actif complet.\\
+Test d'intégration PostgreSQL & Non vérifié ici. & À exécuter avec
+\code{DATABASE_URL} actif.\\
+Pipeline complet en conteneurs & Non vérifié ici. & À valider par un smoke test
+avec identifiants OpenAQ valides.\\
+Recompilation LaTeX du PDF & À effectuer. & Compiler localement avec
+\code{pdflatex} ou sur Overleaf après ajout des captures.\\
+\bottomrule
+\end{longtable}
+
+\section{Modèle de collecte de preuves}
+
+\begin{tabularx}{\textwidth}{@{}p{41mm}X@{}}
+\toprule
+\textbf{Champ} & \textbf{Valeur à compléter lors de la validation}\\
+\midrule
+Commit / branche & Hash exact et branche utilisés pour les tests.\\
+Environnement & OS, version Docker, version Python.\\
+Commande & Commande exacte exécutée.\\
+Résultat & Nombre de succès/échecs et tests concernés.\\
+Dépendances & Services requis (sans aucun secret).\\
+Suivi & Ticket Jira associé aux points ouverts.\\
+\bottomrule
+\end{tabularx}

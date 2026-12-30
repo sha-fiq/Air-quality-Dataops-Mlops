@@ -1,0 +1,69 @@
+\chapter{Contrats de données et référence des interfaces}
+
+\section{Contrat de la source au stockage}
+
+La source de vérité d'une observation est la mesure OpenAQ et ses métadonnées
+sources. L'horodatage de traitement ne doit jamais écraser l'horodatage source.
+
+\begin{longtable}{@{}p{39mm}p{60mm}p{55mm}@{}}
+\toprule
+\textbf{Champ} & \textbf{Interprétation attendue} & \textbf{Règle de qualité}\\
+\midrule
+\endhead
+Identité station/capteur & Station OpenAQ configurée. & Rejeter ou isoler
+tout message ne correspondant pas à la station.\\
+Paramètre et unité & Polluant ou donnée météo et son unité source. & Normaliser
+uniquement par conversion explicite et testée.\\
+Valeur & Mesure numérique source. & Préserver les vrais zéros ; ne pas inventer
+les valeurs manquantes.\\
+Heure d'observation & Horodatage source de la mesure. & Utilisé pour la
+fraîcheur et l'unicité (en UTC).\\
+Heure d'ingestion & Instant de réception/traitement. & Utilisé pour le suivi de
+latence.\\
+Complétude & Proportion des six champs modélisés présents. & Afficher le
+dénominateur et distinguer absence et zéro.\\
+\bottomrule
+\end{longtable}
+
+\section{Rôle des topics Kafka}
+
+\begin{tabularx}{\textwidth}{@{}p{36mm}X@{}}
+\toprule
+\textbf{Topic} & \textbf{Rôle dans le pipeline}\\
+\midrule
+\code{raw_data} & Transfert producteur $\rightarrow$ worker des instantanés
+normalisés.\\
+\code{processed_data} & Enregistrements traités avec succès.\\
+\code{anomalies} & Événements de règles explicables émis lors du traitement.\\
+\code{invalid_data} & Messages rejetés ou isolés pour diagnostic.\\
+\bottomrule
+\end{tabularx}
+
+\section{Interfaces HTTP pour utilisateurs et opérateurs}
+
+\begin{longtable}{@{}p{39mm}p{48mm}p{67mm}@{}}
+\toprule
+\textbf{Interface} & \textbf{Consommateur principal} & \textbf{Ce qu'elle établit}\\
+\midrule
+\endhead
+\code{/health} & Déploiement et opérateurs & Santé du processus API.\\
+\code{/source-status} & Client et opérateur & Source configurée, dernier
+horodatage et fraîcheur.\\
+\code{/docs} & Développeurs & Documentation OpenAPI interactive FastAPI.\\
+\code{/predict} & Consommateurs ML/API & Désactivé pour OpenAQ en attente
+d'étiquettes vérifiées.\\
+Vue Streamlit & Utilisateurs station & Valeurs, historique, alertes, carte,
+statut ML et lignage.\\
+Vue Grafana admin & Opérateurs & Fraîcheur, catalogue, volume et qualité.\\
+\bottomrule
+\end{longtable}
+
+\section{Vocabulaire de fraîcheur}
+
+\begin{itemize}
+  \item \textbf{Heure de poll :} instant où le producteur interroge OpenAQ.
+  \item \textbf{Heure d'observation :} horodatage déclaré par OpenAQ.
+  \item \textbf{Heure de traitement :} instant de validation/persistance.
+  \item \textbf{Heure de catalogue :} instant de synthèse Airflow.
+  \item \textbf{Heure de rafraîchissement UI :} rechargement du tableau de bord.
+\end{itemize}

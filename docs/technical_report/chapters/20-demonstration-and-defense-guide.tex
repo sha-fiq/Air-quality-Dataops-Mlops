@@ -1,0 +1,61 @@
+\chapter{Guide de démonstration et de soutenance}
+
+\section{Démonstration suggérée de 12 minutes}
+
+\begin{longtable}{@{}p{20mm}p{45mm}p{88mm}@{}}
+\toprule
+\textbf{Temps} & \textbf{Action} & \textbf{Message à transmettre}\\
+\midrule
+\endhead
+0--1 min & Présenter le périmètre et la station OpenAQ. & Démonstration
+mono-station OpenAQ ; la cadence de publication dépend de la source.\\
+1--3 min & Montrer l'architecture et le flux de données. & Expliquer les rôles
+du producteur, Kafka, worker et PostgreSQL.\\
+3--5 min & Montrer \code{/source-status} et Streamlit. & Mettre en évidence
+l'horodatage source, les champs manquants et la fraîcheur.\\
+5--7 min & Montrer Airflow et le catalogue. & Le catalogue résume les lignes
+persistées ; ce n'est pas l'ingestion temps réel.\\
+7--9 min & Montrer Grafana admin. & Séparer l'âge d'observation de l'âge de
+rafraîchissement du catalogue.\\
+9--10 min & Expliquer le benchmark ML. & Scores issus de données synthétiques ;
+inférence OpenAQ désactivée.\\
+10--12 min & Montrer les tests, limites et plan Jira. & Distinguer ce qui est
+vérifié de ce qui reste à exécuter.\\
+\bottomrule
+\end{longtable}
+
+\section{Questions probables du jury}
+
+\begin{enumerate}
+  \item \textbf{Est-ce du temps réel ?} Le pipeline tourne en continu avec un
+        polling de 60 secondes, mais la fraîcheur dépend de l'horodatage source
+        OpenAQ.
+  \item \textbf{Pourquoi utiliser Kafka ?} Pour découpler la collecte du
+        traitement et tamponner les événements, sans prétendre à une transaction
+        \emph{exactly-once}.
+  \item \textbf{Pourquoi certains polluants sont-ils absents ?} La station peut
+        ne pas publier tous les paramètres ; les absences restent en \code{NULL}.
+  \item \textbf{Les alertes proviennent-elles du modèle ML ?} Non, il s'agit de
+        règles de seuils explicites et explicables.
+  \item \textbf{Le modèle ML prédit-il des anomalies OpenAQ réelles ?} Pas
+        encore : les étiquettes actuelles sont synthétiques.
+  \item \textbf{Comment prouver que la plateforme fonctionne ?} Par les tests
+        automatisés et un smoke test en direct de bout en bout.
+\end{enumerate}
+
+\section{Liste de vérification avant soutenance}
+
+\begin{itemize}
+  \item Les identifiants réels et la station OpenAQ sont correctement configurés.
+  \item Les horodatages affichés sont cohérents avec le discours.
+  \item Les captures d'écran insérées sont réelles ou clairement marquées comme
+        emplacements réservés.
+  \item Les métriques ML sont explicitement étiquetées comme synthétiques.
+  \item Le plan Jira est présenté comme une proposition si aucun tableau réel
+        n'est joint.
+\end{itemize}
+
+\inlineevidence{23-terminal-demo.png}{Commandes de démonstration}
+{Montrer les commandes nettoyées}{Installation reproductible}
+\inlineevidence{24-release-checklist.png}{Checklist de livraison}
+{Montrer la liste complétée}{Préparation livraison}

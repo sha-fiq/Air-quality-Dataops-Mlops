@@ -1,0 +1,90 @@
+\chapter{Déploiement et guide opérateur}
+
+\section{Clonage et configuration sous Windows}
+
+\begin{lstlisting}[style=powershell]
+git clone --branch main https://github.com/sha-fiq/air-quality-dataops-mlops.git
+Set-Location air-quality-dataops-mlops
+Copy-Item .env.example .env
+notepad .env
+\end{lstlisting}
+
+Renseigner une clé \code{OPENAQ_API_KEY} valide et remplacer les mots de passe
+d'exemple dans le fichier local \code{.env}. Ne jamais versionner \code{.env}.
+La station par défaut est 3847229.
+
+\section{Démarrage des services}
+\begin{lstlisting}[style=powershell]
+docker compose up --build -d
+docker compose ps
+Invoke-RestMethod http://localhost:8000/health
+Invoke-RestMethod http://localhost:8000/source-status
+\end{lstlisting}
+
+Le premier démarrage construit les images, initialise les schémas PostgreSQL et
+la base de métadonnées Airflow, provisionne le rôle lecteur Grafana et lance
+les services. Pour un volume PostgreSQL existant, la migration idempotente
+s'exécute avant les services dépendants. Les DAGs Airflow sont en pause à la
+création ; activer le DAG souhaité après vérification de la configuration.
+
+\section{Reprise d'historique optionnelle (backfill)}
+\begin{lstlisting}[style=powershell]
+docker compose --profile backfill run --rm openaq-backfill
+\end{lstlisting}
+
+Cette commande lit l'historique OpenAQ sur 90 jours par défaut. Les
+enregistrements historiques ne sont pas des lectures en direct.
+
+\section{Arrêt normal et réinitialisation destructive}
+\begin{lstlisting}[style=powershell]
+docker compose down
+\end{lstlisting}
+
+Cette commande arrête les conteneurs en conservant les volumes persistants. La
+commande suivante supprime définitivement les volumes et les données :
+\begin{lstlisting}[style=powershell]
+docker compose down -v
+\end{lstlisting}
+
+\section{Diagnostics utiles}
+\begin{lstlisting}[style=powershell]
+docker compose ps
+docker compose logs --tail=100 kafka-producer stream-processor
+docker compose logs --tail=100 airflow-scheduler grafana api
+docker compose exec airflow-scheduler airflow dags list
+docker compose exec airflow-scheduler airflow dags list-import-errors
+\end{lstlisting}
+
+\begin{longtable}{@{}p{39mm}p{110mm}@{}}
+\toprule
+\textbf{Symptôme} & \textbf{Premières vérifications}\\
+\midrule
+\endhead
+Aucune mesure & Vérifier \code{OPENAQ_API_KEY}, les logs du producteur, la
+santé de Kafka et les logs du consommateur. Confirmer
+\code{OPENAQ_LOCATION_ID}.\\
+Mesures anciennes & Interroger \code{/source-status} ou vérifier l'âge des
+observations. OpenAQ n'a peut-être pas publié de valeur plus récente.\\
+Aucune exécution catalogue & Vérifier le scheduler Airflow et les erreurs
+d'import DAG, activer \code{openaq_realtime_data_catalog} et lire ses logs.\\
+Grafana n'interroge pas PostgreSQL & Vérifier la santé PostgreSQL,
+\code{GRAFANA_READER_PASSWORD} et le provisioning de la datasource.\\
+Courbe absente sur un polluant & La station ne publie peut-être pas ce
+polluant ; le \code{NULL} SQL n'est volontairement pas remplacé.\\
+Interface Airflow indisponible & Vérifier \code{airflow-webserver},
+\code{airflow-scheduler}, les migrations et la disponibilité du port 8080.\\
+\bottomrule
+\end{longtable}
+
+\inlineevidence{02-docker-compose-services.png}{Services Docker Compose actifs}
+{Afficher la sortie docker compose ps}{Environnement de démo}
+\inlineevidence{03-api-health.png}{Endpoint santé API}
+{Capturer la réponse /health}{Réponse API}
+\inlineevidence{04-source-status.png}{Statut source OpenAQ}
+{Montrer station et horodatage}{Fraîcheur source}
+\inlineevidence{10-airflow-dags.png}{Liste des DAGs Airflow}
+{Montrer IDs et états}{Workflows planifiés}
+\inlineevidence{11-airflow-catalog-run.png}{Exécution du DAG catalogue}
+{Montrer le succès de la tâche}{Exécution catalogue}
+\inlineevidence{15-kafka-topics.png}{Topics Kafka configurés}
+{Montrer les topics Kafka}{Structure streaming}

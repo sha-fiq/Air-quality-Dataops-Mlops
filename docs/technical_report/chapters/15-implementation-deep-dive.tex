@@ -1,0 +1,83 @@
+\chapter{Approfondissement de l'implémentation}
+
+\section{D'une observation externe au tableau de bord}
+
+La valeur principale de la plateforme réside dans la chaîne de responsabilités
+qui transforme une observation externe en un enregistrement traçable et
+interrogeable :
+
+\begin{enumerate}
+  \item \textbf{Acquisition :} le producteur interroge le endpoint OpenAQ v3
+        de la station configurée. La clé API reste dans la configuration
+        d'exécution, jamais dans le code source ni dans une capture d'écran.
+  \item \textbf{Normalisation :} les champs sources sont convertis vers la
+        représentation interne du projet en conservant l'horodatage et
+        l'identité de la mesure.
+  \item \textbf{Mise en tampon :} le producteur publie dans le topic Kafka
+        \code{raw_data}, ce qui découple la collecte de la persistance.
+  \item \textbf{Validation et règles :} le consommateur vérifie l'identité de
+        la source/station et le schéma attendu, préserve les valeurs absentes,
+        calcule la complétude et évalue les seuils explicables.
+  \item \textbf{Persistance :} PostgreSQL enregistre les observations avec une
+        clé unique capteur/horodatage et un \emph{upsert} idempotent.
+  \item \textbf{Présentation :} FastAPI, Streamlit et Grafana exposent l'état
+        persisté selon le besoin de chaque utilisateur, en affichant l'âge réel
+        de l'observation source.
+\end{enumerate}
+
+\section{Pourquoi séparer ces composants}
+
+\begin{longtable}{@{}p{36mm}p{58mm}p{54mm}@{}}
+\toprule
+\textbf{Frontière} & \textbf{Raison de la séparation} & \textbf{Conséquence opérationnelle}\\
+\midrule
+\endhead
+Producteur / worker & La collecte réseau et le traitement ont des modes de
+panne distincts. & Une panne source se distingue d'une panne base de données.\\
+Kafka / PostgreSQL & Le tampon absorbe les écarts temporaires de cadence. &
+Surveiller le retard (\emph{lag}) ; le broker ne remplace pas une sauvegarde.\\
+API / tableaux de bord & L'API sert les clients applicatifs, Grafana lit en
+SQL lecture seule. & Éviter d'exposer des droits d'écriture aux lecteurs.\\
+Flux en direct / backfill & La collecte courante et la reprise historique ont
+des sémantiques différentes. & Étiqueter le backfill comme historique.\\
+Règles / ML & Les règles sont explicites ; le classifieur est un benchmark
+hors ligne sur données synthétiques. & Ne pas présenter une alerte de règle
+comme une prédiction ML.\\
+\bottomrule
+\end{longtable}
+
+\section{Frontières de panne et reprise}
+
+Si OpenAQ ne répond plus, le producteur ne publie plus de nouvel événement, mais
+les observations déjà persistées restent consultables. Si le worker ou la base
+est indisponible, Kafka peut tamponner les messages. Une API en bonne santé peut
+néanmoins retourner une observation ancienne : santé du service et fraîcheur
+des données sont deux indicateurs distincts.
+
+\section{Invariants d'interprétation des données}
+
+\begin{itemize}
+  \item Distinguer l'horodatage d'observation source des horodatages
+        d'ingestion, de traitement et de catalogue.
+  \item Conserver les champs manquants en \code{NULL} ; ne jamais remplacer par
+        zéro.
+  \item Une exécution réussie du catalogue prouve que la tâche Airflow a tourné,
+        pas que la station a publié une nouvelle lecture.
+  \item Afficher systématiquement la mention \emph{données synthétiques} avec
+        les métriques du benchmark ML.
+\end{itemize}
+
+\section{Frontières opérationnelles des services}
+
+\begin{tabularx}{\textwidth}{@{}p{35mm}X@{}}
+\toprule
+\textbf{Groupe} & \textbf{Responsabilité principale et preuve de santé}\\
+\midrule
+Source et streaming & Producteur OpenAQ, broker Kafka et worker Python.\\
+Persistance & Schéma PostgreSQL, migrations et données du projet.\\
+Application & FastAPI et Streamlit (\code{/health}, \code{/source-status}).\\
+Exploitation et catalogue & Airflow et Grafana (âge catalogue distinct de
+l'âge d'observation).\\
+Suivi ML & MLflow (traçabilité d'expériences, pas validation de production).\\
+\bottomrule
+\end{tabularx}

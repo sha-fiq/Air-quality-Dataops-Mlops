@@ -1,0 +1,14 @@
+\chapter{Conclusion}
+
+Ce projet met en œuvre un pipeline OpenAQ de bout en bout et sépare clairement
+les responsabilités entre collecte, transport d'événements, validation,
+stockage durable, interfaces et orchestration périodique. PostgreSQL constitue
+la source partagée pour l'API et les tableaux de bord. La vue Grafana admin
+distingue la fraîcheur source de la santé du catalogue, tandis que la vue
+historique présente également la comparaison ML hors ligne.
+
+Le point essentiel à retenir lors de la soutenance est que \emph{l'interrogation
+continue ne garantit pas une nouvelle mesure chaque minute}, et que \emph{les
+scores du benchmark synthétique ne représentent pas une performance réelle sur
+OpenAQ}. L'organisation Jira proposée permet à l'équipe de trois personnes de
+transformer les étapes restantes en livrables assignés et vérifiables.

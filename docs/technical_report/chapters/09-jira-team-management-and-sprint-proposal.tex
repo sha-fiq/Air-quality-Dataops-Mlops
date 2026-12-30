@@ -1,0 +1,106 @@
+\chapter{Gestion d'équipe Jira et proposition de sprints}
+
+\section{Statut Jira et périmètre honnête}
+
+Jira est la source de vérité proposée pour la planification d'équipe : backlog,
+responsabilités, critères d'acceptation, engagements de sprint, blocages,
+revues et clôtures. Ce rapport n'est pas connecté à une instance Jira et ne
+prétend donc pas avoir créé, modifié ou vérifié de ticket. Utilisez la clé de
+projet, les dates de sprint et les identifiants réels de votre tableau Jira ;
+le plan ci-dessous est une proposition pratique pour une équipe de trois
+personnes.
+
+\section{Répartition suggérée des responsabilités}
+\begin{tabularx}{\textwidth}{@{}p{22mm}p{42mm}X@{}}
+\toprule
+\textbf{Membre} & \textbf{Domaine suggéré} & \textbf{Exemples de livrables}\\
+\midrule
+Membre 1 & Infrastructure et orchestration &
+Docker Compose, initialisation PostgreSQL/Airflow, guide de déploiement,
+activation des DAGs Airflow, vérifications de disponibilité.\\
+Membre 2 & Ingestion et ingénierie des données &
+Client/producteur OpenAQ, flux Kafka, validation, persistance, lignage,
+contrôles de fraîcheur et de complétude.\\
+Membre 3 & Interfaces, tests et reporting MLOps &
+Interfaces FastAPI et Streamlit/Grafana, stratégie de tests, interprétation du
+benchmark ML, rapport technique et démonstration.\\
+\bottomrule
+\end{tabularx}
+
+Ces rôles sont des propositions d'organisation. Il est recommandé d'effectuer
+des revues croisées sur les modifications transverses et de faire tourner le
+rôle de démonstrateur/opérateur.
+
+\section{Plan de sprints suggéré}
+\begin{longtable}{@{}p{15mm}p{40mm}p{94mm}@{}}
+\toprule
+\textbf{Sprint} & \textbf{Objectif} & \textbf{Travaux Jira candidats et preuves de sortie}\\
+\midrule
+\endhead
+0 & Planification et base de référence &
+Créer le projet/tableau Jira, définir le workflow et la \emph{Definition of
+Done}, valider le périmètre mono-station OpenAQ et les conventions Git.
+Sortie : backlog priorisé, responsables, environnement local vérifié.\\
+1 & Source et infrastructure &
+Initialisation Docker/PostgreSQL/Airflow, configuration sécurisée des secrets,
+client OpenAQ et fraîcheur source. Sortie : configuration Compose valide,
+réponse OpenAQ normalisée en test, identifiants conservés dans \code{.env}.\\
+2 & Streaming et persistance &
+Producteur/consommateur Kafka, validation, gestion des valeurs manquantes,
+\emph{upsert} idempotent PostgreSQL et alertes de règles. Sortie : message
+OpenAQ persisté dans PostgreSQL ; source invalide isolée ; tests DB verts.\\
+3 & Catalogue et tableaux de bord &
+Instantanés de fraîcheur/catalogue planifiés, datasource Grafana et rôle en
+lecture seule, tableau de bord admin, interface Streamlit. Sortie : requête
+catalogue et panneaux vérifiés sur services actifs.\\
+4 & Qualité, clarté ML et livraison &
+Couverture de tests, rapport/guide de démonstration, limites du benchmark ML,
+corrections et passation. Sortie : revue terminée, smoke tests consignés,
+procédures de démarrage/arrêt documentées.\\
+\bottomrule
+\end{longtable}
+
+\section{Hiérarchie Jira, workflow et accords d'équipe}
+
+\begin{itemize}
+  \item Utiliser une \textbf{Epic} par domaine, des \textbf{Stories} pour la
+        valeur utilisateur/pipeline, des \textbf{Tasks} pour les travaux
+        techniques, des \textbf{Bugs} pour les défauts reproductibles et des
+        \textbf{Spikes} pour la recherche bornée.
+  \item Workflow suggéré : \textbf{Backlog} $\rightarrow$ \textbf{Selected}
+        $\rightarrow$ \textbf{In Progress} $\rightarrow$ \textbf{In Review}
+        $\rightarrow$ \textbf{Done}.
+  \item Cadence suggérée : sprints d'une ou deux semaines avec planification,
+        point quotidien rapide, revue/démonstration avec preuves et
+        rétrospective.
+  \item \emph{Definition of Done} : critères d'acceptation satisfaits, tests
+        ciblés verts, limites documentées, aucun secret versionné, documentation
+        mise à jour, revue validée et ticket Jira lié au commit/PR.
+\end{itemize}
+
+\section{Exemple de story Jira}
+\textbf{Titre :} Enregistrer un instantané de catalogue toutes les cinq minutes
+pour la station OpenAQ configurée.
+
+\textbf{Valeur utilisateur :} En tant qu'opérateur, je souhaite disposer
+d'instantanés planifiés de volume et de complétude afin de vérifier le bon
+fonctionnement du catalogue par rapport à la fraîcheur source.
+
+\textbf{Critères d'acceptation :}
+\begin{enumerate}
+  \item Le DAG filtre les données selon l'identifiant du capteur OpenAQ
+        configuré.
+  \item Il insère une ligne de lignage avec dataset, source, transformation,
+        destination, volume et complétude.
+  \item Une erreur base de données fait échouer visiblement la tâche Airflow.
+  \item Les tests unitaires couvrent la sélection de station et le lignage.
+  \item Le tableau de bord Grafana admin sépare l'âge du catalogue de l'âge des
+        observations.
+\end{enumerate}
+
+\inlineevidence{20-jira-board.png}{Tableau Jira de l'équipe}
+{Montrer le vrai tableau d'équipe}{Suivi des tâches}
+\inlineevidence{21-jira-sprint.png}{Sprint Jira}
+{Montrer dates et objectif}{Engagement de sprint}
+\inlineevidence{22-jira-review.png}{Revue Jira}
+{Montrer les preuves acceptées}{Traçabilité}

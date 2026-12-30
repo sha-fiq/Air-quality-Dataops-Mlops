@@ -1,0 +1,38 @@
+\chapter{Présentation du projet et périmètre}
+
+\section{Problématique traitée}
+
+Les observations de qualité de l'air proviennent d'une station externe à une
+cadence irrégulière. Une plateforme de supervision fiable doit conserver les
+horodatages d'origine, éviter d'inventer les valeurs de polluants manquantes,
+rendre visibles les erreurs de traitement et offrir à la fois une vue lisible
+par station et une vue opérationnelle du pipeline de données. La plateforme
+sépare donc la collecte, le transport par messages, la validation, le stockage
+et la visualisation.
+
+\section{Objectifs}
+\begin{itemize}
+  \item Ingérer uniquement les mesures réelles de la station OpenAQ configurée.
+  \item Conserver les horodatages sources et marquer les lectures comme
+        obsolètes (\emph{stale}) lorsqu'elles dépassent le seuil de fraîcheur
+        configuré.
+  \item Mettre en mémoire tampon le flux source et découpler l'ingestion de la
+        persistance.
+  \item Préserver les valeurs indisponibles sous forme de \code{NULL} SQL et
+        calculer un score explicite de complétude.
+  \item Fournir une API, un tableau de bord client, des tableaux de bord
+        opérationnels, des instantanés de catalogue planifiés et des tests
+        reproductibles.
+  \item Distinguer clairement les alertes à base de règles et les benchmarks ML
+        sur données synthétiques des prédictions réelles validées.
+\end{itemize}
+
+\section{Hors périmètre et limites d'acceptation}
+
+Il s'agit d'un déploiement mono-station à l'échelle académique, et non d'un
+réseau de surveillance environnementale certifié. Le projet ne garantit pas une
+mise à jour OpenAQ chaque minute, ni de calcul officiel de l'indice AQI, ni de
+recommandation médicale, ni de transaction \emph{exactly-once} distribuée entre
+Kafka et PostgreSQL, ni de performance validée d'un modèle sur des étiquettes
+OpenAQ vérifiées. Airflow joue le rôle d'orchestrateur périodique et non de
+moteur de streaming message par message.

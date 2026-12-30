@@ -1,0 +1,48 @@
+\chapter{Modèle de données et qualité}
+
+\section{Entités persistantes}
+
+\begin{tabularx}{\textwidth}{@{}p{55mm}X@{}}
+\toprule
+\textbf{Table} & \textbf{Rôle et champs principaux}\\
+\midrule
+\code{sensors} & Identifiant de station, nom affiché, coordonnées, type et
+statut opérationnel.\\
+\code{air_quality_measurements} & Une observation par station et horodatage,
+valeurs de polluants et météo, source, indicateur de propreté, score de
+complétude et statut. Le couple capteur/horodatage est unique pour garantir un
+\emph{upsert} idempotent.\\
+\code{anomalies} & Événement de seuil explicable lié à une mesure, avec
+sévérité, valeur observée, seuil, texte de la règle et drapeau de résolution.\\
+\code{model_predictions} & Schéma de prédiction conservé pour la traçabilité ;
+cela n'implique pas que l'inférence OpenAQ soit activée.\\
+\code{data_lineage_catalog} & Jeu de données/source/transformation/destination,
+fraîcheur, nombre de lignes et synthèse de complétude.\\
+\bottomrule
+\end{tabularx}
+
+\section{Valeurs manquantes, complétude et fraîcheur}
+
+OpenAQ peut ne retourner qu'un sous-ensemble des champs modélisés. Un champ
+indisponible est stocké en \code{NULL} SQL ; il n'est jamais remplacé par zéro.
+Le dénominateur de complétude compte six champs : PM2.5, PM10, NO2, O3,
+température et humidité. Une lecture partielle valide reste donc exploitable
+avec une complétude inférieure à 100\,\%.
+
+L'intervalle d'interrogation par défaut est de 60 secondes et le seuil maximal
+d'obsolescence est d'une heure (\code{OPENAQ_MAX_STALENESS_HOURS}). Le calcul
+d'âge utilise l'horodatage source de la mesure. Les intervalles de polling et
+d'actualisation des tableaux de bord relèvent du plan de contrôle et non de la
+cadence réelle du capteur.
+
+\section{Événements de règles}
+
+Les règles d'anomalies sont des vérifications explicites par seuils portant
+uniquement sur les polluants présents. Elles démontrent l'explicabilité et la
+persistance des événements, sans constituer un calcul officiel AQI, une
+évaluation réglementaire ni un avis médical.
+
+\inlineevidence{16-postgresql-records.png}{Enregistrements PostgreSQL persistés}
+{Montrer l'horodatage source et les colonnes}{Persistance base de données}
+\inlineevidence{17-catalog-record.png}{Enregistrement du catalogue de lignage}
+{Montrer les champs de lignage et complétude}{Instantané catalogue}

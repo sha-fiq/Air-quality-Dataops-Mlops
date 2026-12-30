@@ -1,0 +1,69 @@
+\chapter{Choix technologiques et compromis}
+
+\begin{longtable}{@{}p{28mm}p{48mm}p{76mm}@{}}
+\toprule
+\textbf{Technologie} & \textbf{Rôle} & \textbf{Justification et compromis}\\
+\midrule
+\endhead
+OpenAQ v3 & Source externe de mesures &
+Fournit les observations et métadonnées réelles de la station. La plateforme
+doit respecter la cadence de mise à jour de la station ; une requête API ne
+crée pas de nouvelle mesure.\\
+Python & Producteur, worker, API, orchestration &
+Un seul langage garde l'ingestion, la validation, l'accès base de données et
+les tests accessibles pour une petite équipe, tout en réutilisant les
+bibliothèques data/ML existantes.\\
+Kafka & Tampon de messages et découplage &
+Sépare la collecte du traitement, absorbe les courtes indisponibilités du
+consommateur et permet la relecture par offset. Il ajoute une surcharge
+d'administration par rapport à une exécution mono-processus.\\
+PostgreSQL 16 & Stockage relationnel durable &
+Stocke les mesures horodatées typées, les métadonnées capteurs, les alertes,
+les prédictions et le lignage du catalogue. SQL alimente à la fois l'API et
+Grafana ; ce n'est pas un déploiement time-series à très grande échelle.\\
+FastAPI & API HTTP &
+Assure une validation typée des requêtes/réponses et une documentation OpenAPI
+interactive. C'est une interface d'intégration distincte des tableaux de bord.\\
+Streamlit & Interface web client &
+Présente rapidement l'état courant de la station, les graphiques, les alertes,
+la localisation, le statut ML et le lignage. Ce n'est pas un portail client
+multi-locataires.\\
+Grafana & Tableaux de bord opérationnels et analytiques &
+Les tableaux de bord provisionnés interrogent PostgreSQL via un rôle en
+lecture seule. Il gère l'actualisation, les plages temporelles, les seuils et
+les tables sans exposer d'identifiants en écriture.\\
+Apache Airflow & Orchestration planifiée &
+Exécute les contrôles de fraîcheur/qualité et un DAG de catalogue toutes les
+cinq minutes avec reprises, historique et journaux. Il ne traite pas chaque
+événement Kafka et ne remplace pas le worker streaming.\\
+MLflow & Suivi d'expériences &
+Permet de tracer les exécutions, métriques, paramètres et artefacts. Le suivi
+ne valide pas un modèle : des étiquettes réelles et un protocole d'évaluation
+strict restent indispensables.\\
+Docker Compose & Orchestration locale multi-services &
+Construit et exécute la stack locale avec DNS interne, dépendances et volumes
+persistants. Adapté au développement et à la démonstration, mais pas à une
+haute disponibilité de production.\\
+pytest & Vérification automatisée &
+Teste les comportements unitaires et les frontières d'intégration afin de
+détecter les régressions avant toute présentation ou déploiement.\\
+\bottomrule
+\end{longtable}
+
+\section{Pourquoi la plateforme propose plusieurs interfaces}
+
+Les interfaces répondent à des usages et des publics distincts :
+\begin{itemize}
+  \item \important{Tableau de bord client Streamlit} : interface lisible
+        orientée station (dernières valeurs, fraîcheur, tendance historique,
+        alertes de règles, carte et statut du modèle).
+  \item \important{Grafana Admin \& Pipeline Monitoring} : vue opérateur
+        (âge de la source et du catalogue, volume et complétude récents,
+        instantanés de catalogue et tables d'alertes).
+  \item \important{Grafana OpenAQ Air Quality Overview} : vue historique et
+        benchmark (évolution des polluants et comparaison ML hors ligne).
+  \item \important{FastAPI} : interface structurée pour les applications et
+        scripts.
+  \item \important{Airflow et Kafka UI} : interfaces techniques réservées à
+        l'orchestration et à l'inspection des messages.
+\end{itemize}

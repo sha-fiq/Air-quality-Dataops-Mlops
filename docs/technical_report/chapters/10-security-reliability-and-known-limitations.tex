@@ -1,0 +1,20 @@
+\chapter{Sécurité, fiabilité et limites connues}
+
+\begin{itemize}
+  \item \textbf{Secrets :} stocker les clés API et mots de passe dans le
+        fichier local \code{.env} hors de Git. Grafana utilise un rôle
+        PostgreSQL distinct en lecture seule.
+  \item \textbf{Limites de la source :} la cadence et la disponibilité d'OpenAQ
+        sont externes. Les données peuvent être anciennes même lorsque le
+        polling réussit.
+  \item \textbf{Garantie de livraison :} le traitement Kafka/PostgreSQL est
+        \emph{at-least-once} et non \emph{exactly-once}. L'\emph{upsert}
+        idempotent et les contrôles d'anomalies limitent les doublons.
+  \item \textbf{Échelle :} Docker Compose et Airflow LocalExecutor visent une
+        démonstration locale et non une haute disponibilité multi-nœuds.
+  \item \textbf{Validité ML :} les étiquettes générées ne valident pas de
+        prédictions OpenAQ ; une inférence réelle exige des étiquettes vérifiées.
+  \item \textbf{Périmètre de supervision :} les panneaux Grafana interrogent
+        PostgreSQL et le catalogue ; ils ne remplacent pas une stack de
+        métriques système/conteneurs complète.
+\end{itemize}

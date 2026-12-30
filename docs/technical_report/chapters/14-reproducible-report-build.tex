@@ -1,0 +1,23 @@
+\chapter{Compilation reproductible du rapport}
+
+Le point d'entrée modulaire est \code{docs/technical\_report/main.tex}.
+Exécuter les commandes suivantes depuis la racine du dépôt avec une
+distribution LaTeX incluant TikZ, \code{babel} (français), \code{booktabs},
+\code{tabularx}, \code{longtable}, \code{listings} et \code{hyperref}.
+
+\begin{lstlisting}[style=powershell]
+New-Item -ItemType Directory -Force docs/technical_report/build
+pdflatex -interaction=nonstopmode -halt-on-error -output-directory=docs/technical_report/build docs/technical_report/main.tex
+pdflatex -interaction=nonstopmode -halt-on-error -output-directory=docs/technical_report/build docs/technical_report/main.tex
+Copy-Item docs/technical_report/build/main.pdf docs/technical_report/AIR_QUALITY_TECHNICAL_REPORT.pdf
+\end{lstlisting}
+
+Lancer le compilateur deux fois afin de mettre à jour la table des matières et
+les références croisées. Les pages de captures d'écran recherchent des fichiers
+PNG ou JPEG dans \code{docs/technical\_report/screenshots/} ; tout fichier
+manquant apparaît sous forme d'emplacement réservé étiqueté. Consulter
+\code{docs/technical\_report/screenshots/README.md} pour la liste exacte des
+noms de fichiers.
+
+Le rapport est conçu pour un objectif d'environ 50 pages. Vérifier le nombre
+exact de pages dans le PDF recompilé après insertion des captures d'écran.

@@ -1,0 +1,65 @@
+\chapter{Backlog Jira et plan de preuves de livraison}
+
+\section{Carte des epics proposée}
+
+Le backlog ci-dessous constitue une base pour le tableau Jira réel de l'équipe.
+Remplacer les titres proposés par la clé de projet et les identifiants de
+tickets réels.
+
+\begin{longtable}{@{}p{36mm}p{45mm}p{73mm}@{}}
+\toprule
+\textbf{Epic} & \textbf{Résultat attendu} & \textbf{Exemples de stories et preuves}\\
+\midrule
+\endhead
+Acquisition OpenAQ & Collecte fiable et fidèle à la source. & Interroger la
+station, conserver horodatage/unité, gérer les champs absents et les erreurs.\\
+Streaming et persistance & Observations traçables dans PostgreSQL. & Publier et
+consommer, valider la source, upsert idempotent, isoler les invalides.\\
+Exploitation et catalogue & Distinction pipeline / fraîcheur. & Planifier le
+catalogue, exposer âge observation et âge catalogue dans Grafana.\\
+Interfaces utilisateur & Vues adaptées client et opérateur. & Tableau de bord
+Streamlit, accès lecture seule Grafana, états vides/obsolètes lisibles.\\
+Gouvernance ML & Affirmations alignées sur les preuves. & Étiqueter le
+benchmark synthétique ; laisser l'inférence OpenAQ désactivée.\\
+Livraison et passation & Démo reproductible par l'équipe. & Exécuter le guide,
+ajouter les captures d'écran, lancer les tests et revoir les limites.\\
+\bottomrule
+\end{longtable}
+
+\section{Exemple de format de story}
+
+\textbf{Titre :} Afficher l'âge de l'observation source séparément de l'âge du
+catalogue.
+
+\textbf{User story :} En tant qu'opérateur, je veux visualiser séparément
+l'âge de la dernière mesure OpenAQ et celui du dernier rafraîchissement du
+catalogue afin de distinguer un retard source d'un problème Airflow.
+
+\textbf{Critères d'acceptation :}
+\begin{enumerate}
+  \item Le panneau affiche l'horodatage source et son âge.
+  \item Un panneau distinct affiche l'horodatage catalogue et son âge.
+  \item Toute absence est affichée comme indisponible (pas de faux zéro).
+  \item La requête et le JSON passent les tests ciblés.
+  \item La capture d'écran ne divulgue aucun identifiant.
+\end{enumerate}
+
+\section{Matrice de preuves de livraison}
+
+\begin{longtable}{@{}p{44mm}p{54mm}p{56mm}@{}}
+\toprule
+\textbf{Affirmation} & \textbf{Preuve minimale} & \textbf{À éviter}\\
+\midrule
+\endhead
+Client source fonctionnel & Test/requête nettoyée avec horodatage source. &
+Prétendre qu'une nouvelle mesure arrive à chaque poll.\\
+Persistance DB fonctionnelle & Test DB ou requête sur service actif. &
+Prétendre à une durabilité de production sans sauvegardes.\\
+Catalogue fonctionnel & Exécution DAG, ligne insérée et panneau Grafana. &
+Prétendre que le catalogue crée de nouvelles mesures.\\
+Benchmark ML fonctionnel & Métriques sauvegardées et méthodologie synthétique. &
+Revendiquer une précision réelle sur OpenAQ.\\
+Livraison reproductible & Un coéquipier suit le guide de démarrage/test. &
+Généraliser une exécution locale à tout environnement.\\
+\bottomrule
+\end{longtable}

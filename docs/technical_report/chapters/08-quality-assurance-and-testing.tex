@@ -1,0 +1,40 @@
+\chapter{Assurance qualité et tests}
+
+\section{Pourquoi les tests sont nécessaires}
+
+Les tests transforment le comportement attendu en vérifications répétables.
+Ils détectent les régressions plus tôt qu'une démonstration manuelle,
+réduisent le temps de débogage et fournissent des preuves concrètes sur des
+comportements précis. Un test unitaire réussi ne prouve toutefois pas que
+Docker, les identifiants, le service externe OpenAQ ou une base de production
+sont opérationnels ; cela requiert des vérifications d'intégration séparées.
+
+\section{Niveaux de test dans ce projet}
+\begin{itemize}
+  \item \textbf{Tests unitaires :} isolent le parsing, la normalisation, le
+        nettoyage, les règles d'anomalies et le catalogue avec des entrées
+        contrôlées.
+  \item \textbf{Tests d'intégration :} vérifient les interactions avec
+        PostgreSQL, Kafka ou l'API lorsque les services requis sont lancés.
+  \item \textbf{Tests de bout en bout :} valident un chemin représentatif de la
+        source jusqu'à la persistance et à l'API/tableau de bord.
+  \item \textbf{Contrôles de configuration :} analysent les fichiers JSON des
+        tableaux de bord et la configuration Docker Compose.
+\end{itemize}
+
+\section{Commandes ciblées}
+\begin{lstlisting}[style=powershell]
+python -m pytest tests/test_openaq_realtime_catalog.py tests/test_grafana_reader.py
+python -m pytest tests/test_database.py
+python -m pytest tests
+docker compose config --quiet
+\end{lstlisting}
+
+Le test unitaire du catalogue utilise une base simulée afin de vérifier la
+sélection de station et les champs de lignage sans OpenAQ ni PostgreSQL. Le
+test d'intégration base de données nécessite une base joignable via
+\code{DATABASE_URL}. Dans l'environnement utilisé pour préparer ce rapport, les
+tests ciblés catalogue/tableaux de bord ont réussi (7 tests).
+
+\inlineevidence{19-test-results.png}{Résultats des tests automatisés}
+{Montrer la commande pytest et le résultat}{Preuve de test}
